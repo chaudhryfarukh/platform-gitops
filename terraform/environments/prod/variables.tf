@@ -33,3 +33,14 @@ variable "alert_email_endpoints" {
   type        = list(string)
   default     = []
 }
+
+variable "dr_region" {
+  description = "Region that receives replicated RDS backups and AWS Backup copies (see docs/adr/0007-backups-and-dr.md). null keeps every backup in var.region."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.dr_region != var.region
+    error_message = "dr_region must differ from region; a copy in the same region does not survive a regional outage."
+  }
+}

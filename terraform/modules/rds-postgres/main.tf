@@ -12,11 +12,18 @@ locals {
 # Storage, Performance Insights and the RDS-managed master secret share one
 # key, so whoever can read the database secret is decided in one key policy
 # plus the IAM policy of the reader.
+#
+# Snapshots, retained automated backups and AWS Backup recovery points of
+# this instance stay encrypted with this key. Deleting it makes all of them
+# unreadable once the deletion window ends, so the window is the maximum and
+# docs/runbooks/disaster-recovery.md says to cancel the deletion when an
+# environment is torn down but its backups are kept.
 resource "aws_kms_key" "db" {
-  description         = "${var.name} RDS storage, insights and master secret"
-  enable_key_rotation = true
-  policy              = data.aws_iam_policy_document.db_key.json
-  tags                = var.tags
+  description             = "${var.name} RDS storage, insights and master secret"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+  policy                  = data.aws_iam_policy_document.db_key.json
+  tags                    = var.tags
 }
 
 resource "aws_kms_alias" "db" {
@@ -206,4 +213,51 @@ resource "aws_db_instance" "this" {
   tags = var.tags
 
   depends_on = [aws_cloudwatch_log_group.postgresql]
+}
+
+# Cross-region point-in-time recovery: RDS ships snapshots and transaction
+# logs to the replica region, so a restore there can target any second in the
+# retention window instead of the last daily copy. The copy has to be
+# encrypted with a key that lives in that region.
+resource "aws_kms_key" "replica" {
+  count = var.backup_replica_region == null ? 0 : 1
+
+  region                  = var.backup_replica_region
+  description             = "${var.name} RDS automated backups replicated from ${local.region}"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+  policy                  = data.aws_iam_policy_document.replica_key.json
+  tags                    = var.tags
+}
+
+resource "aws_kms_alias" "replica" {
+  count = var.backup_replica_region == null ? 0 : 1
+
+  region        = var.backup_replica_region
+  name          = "alias/${var.name}-rds-replica"
+  target_key_id = aws_kms_key.replica[0].key_id
+}
+
+data "aws_iam_policy_document" "replica_key" {
+  #checkov:skip=CKV_AWS_109:Key policies must name the key itself as "*"; access is scoped by principal.
+  #checkov:skip=CKV_AWS_111:Same as above: "*" in a key policy means "this key".
+  #checkov:skip=CKV_AWS_356:Same as above: "*" in a key policy means "this key".
+  statement {
+    sid       = "AccountAdmin"
+    actions   = ["kms:*"]
+    resources = ["*"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:${local.partition}:iam::${local.account_id}:root"]
+    }
+  }
+}
+
+resource "aws_db_instance_automated_backups_replication" "this" {
+  count = var.backup_replica_region == null ? 0 : 1
+
+  region                 = var.backup_replica_region
+  source_db_instance_arn = aws_db_instance.this.arn
+  kms_key_id             = aws_kms_key.replica[0].arn
+  retention_period       = coalesce(var.backup_replica_retention_days, var.backup_retention_days)
 }

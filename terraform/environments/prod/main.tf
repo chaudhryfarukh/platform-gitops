@@ -70,6 +70,8 @@ module "rds" {
   backup_retention_days    = 35
   deletion_protection      = true
 
+  backup_replica_region = var.dr_region
+
   allowed_security_groups = {
     eks-cluster = module.eks.cluster_security_group_id
   }
