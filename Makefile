@@ -7,6 +7,7 @@ K8S_VERSION ?= 1.35.0
 ENVS        := staging prod
 TF_ROOTS    := terraform/bootstrap terraform/environments/staging terraform/environments/prod
 TF_DOCS     := $(wildcard terraform/modules/*) terraform/bootstrap
+TF_TESTED   := $(patsubst %/tests,%,$(wildcard terraform/modules/*/tests))
 CHART       := charts/ledgerflow
 CHART_VALUES := ci/default-values.yaml ci/rollout-values.yaml values-staging.yaml values-prod.yaml
 MANIFESTS   := build/manifests
@@ -31,8 +32,8 @@ verify: terraform chart policies rules lint ## Run every check that needs no clo
 
 # --- Terraform --------------------------------------------------------------
 
-.PHONY: terraform tf-fmt tf-validate tf-lint tf-docs tf-docs-check checkov
-terraform: tf-fmt tf-validate tf-lint tf-docs-check checkov ## fmt, validate, tflint, docs and checkov
+.PHONY: terraform tf-fmt tf-validate tf-test tf-lint tf-docs tf-docs-check checkov
+terraform: tf-fmt tf-validate tf-test tf-lint tf-docs-check checkov ## fmt, validate, test, tflint, docs and checkov
 
 tf-fmt: ## terraform fmt -check
 	terraform fmt -check -recursive -diff terraform
@@ -42,6 +43,13 @@ tf-validate: ## init (no backend) and validate every root module
 	  echo "== $$d"; \
 	  terraform -chdir=$$d init -backend=false -input=false -lockfile=readonly >/dev/null; \
 	  terraform -chdir=$$d validate; \
+	done
+
+tf-test: ## terraform test, offline with a mocked provider, for modules with a tests/ directory
+	@for m in $(TF_TESTED); do \
+	  echo "== $$m"; \
+	  terraform -chdir=$$m init -backend=false -input=false >/dev/null; \
+	  terraform -chdir=$$m test; \
 	done
 
 tf-lint: ## tflint over all modules and roots

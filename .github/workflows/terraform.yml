@@ -53,6 +53,7 @@ jobs:
 
       - run: make tf-fmt
       - run: make tf-validate
+      - run: make tf-test
       - run: make tf-lint
         env:
           # tflint --init downloads the AWS ruleset from GitHub releases.
