@@ -33,7 +33,7 @@ for `argoproj.io/Application` (Argo CD stopped assessing child app health in
 | -4 | external-secrets, aws-load-balancer-controller, argo-rollouts, reloader | need cert-manager |
 | -3 | platform-config | needs ESO CRDs; creates the Grafana and Alertmanager secrets |
 | -2 | kube-prometheus-stack | needs gp3 and those secrets |
-| -1 | observability | needs PrometheusRule CRDs and Grafana's sidecar |
+| -1 | observability, opencost | need PrometheusRule CRDs, Grafana's sidecar and Prometheus itself |
 |  0 | ledgerflow | needs all of the above |
 
 Inside the ledgerflow Application the chart orders itself: service accounts
