@@ -43,6 +43,10 @@ URLs and a half-configured `externalSecrets` block, so most mistakes fail at
   (`GET /healthz`, `GET /readyz`, `GET /metrics`; ledgerflow labels requests
   with the mux pattern, method included) are excluded so they cannot make an
   idle canary look busy and healthy.
+- **401s fail a canary.** Besides 5xx ratio and p95 latency, the analysis
+  checks the canary's share of 401 answers. A release that rejects its
+  callers is fast and raises no 5xx, so the other two checks would promote
+  it.
 - **Webhook settings come in pairs.** ledgerflow refuses to start with
   `WEBHOOK_URL` and no `WEBHOOK_SECRET`. The chart sets both only when
   `config.webhookUrl` is set, and the schema then requires the webhook secret

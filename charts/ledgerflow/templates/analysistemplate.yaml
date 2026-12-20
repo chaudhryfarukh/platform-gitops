@@ -38,6 +38,24 @@ spec:
             )
             /
             sum(rate(ledgerflow_http_request_duration_seconds_count{ {{- $canary }}}[2m]))
+    # A release that turns its callers away (auth switched to API keys before
+    # every client has one, a broken key lookup) answers with fast 401s: no
+    # 5xx, good latency, and both checks above would promote it.
+    - name: unauthorized-rate
+      interval: {{ $a.interval }}
+      failureLimit: {{ $a.failureLimit }}
+      successCondition: len(result) > 0 && !isNaN(result[0]) && result[0] <= {{ $a.maxUnauthorizedRate }}
+      failureCondition: len(result) > 0 && !isNaN(result[0]) && result[0] > {{ $a.maxUnauthorizedRate }}
+      provider:
+        prometheus:
+          address: {{ $a.prometheusAddress }}
+          query: |
+            (
+              sum(rate(ledgerflow_http_request_duration_seconds_count{ {{- $canary }},code="401"}[2m]))
+              or vector(0)
+            )
+            /
+            sum(rate(ledgerflow_http_request_duration_seconds_count{ {{- $canary }}}[2m]))
     - name: p95-latency
       interval: {{ $a.interval }}
       failureLimit: {{ $a.failureLimit }}

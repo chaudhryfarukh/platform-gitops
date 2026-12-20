@@ -69,7 +69,7 @@ promotion diff is two lines and easy to review.
    and `digest` in `envs/staging/ledgerflow.yaml`. Merging it is the deploy:
    Argo CD syncs, the migration hook runs, and the Rollout starts a canary in
    staging (25% for 2 minutes, then 50%), with background analysis on error
-   rate and p95 latency. A failed analysis aborts and traffic returns to the
+   rate, the share of 401s and p95 latency. A failed analysis aborts and traffic returns to the
    stable ReplicaSet.
 3. **Promote.** Once staging has run the release, the **Promote** workflow
    (`.github/workflows/promote.yml`, or `make promote` locally) copies the

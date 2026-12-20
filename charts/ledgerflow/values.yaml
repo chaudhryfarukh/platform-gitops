@@ -224,6 +224,10 @@ rollout:
     # Consecutive failed measurements before the canary is aborted.
     failureLimit: 2
     maxErrorRate: 0.01
+    # Share of canary requests answered 401. A client with a revoked or
+    # mistyped key stays below it; a canary that rejects whole clients
+    # does not.
+    maxUnauthorizedRate: 0.05
     maxP95LatencySeconds: 0.3
 
 podAnnotations: {}

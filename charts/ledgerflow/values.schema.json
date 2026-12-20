@@ -583,6 +583,11 @@
               "exclusiveMinimum": 0,
               "maximum": 1
             },
+            "maxUnauthorizedRate": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
             "maxP95LatencySeconds": {
               "type": "number",
               "exclusiveMinimum": 0
