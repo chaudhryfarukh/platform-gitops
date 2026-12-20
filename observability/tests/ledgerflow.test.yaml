@@ -18,11 +18,17 @@ tests:
         values: '0+300x180'
       - series: 'ledgerflow_http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="500"}'
         values: '0+1x180'
-      - series: 'ledgerflow_http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="201",le="0.25"}'
+      - series: >-
+          ledgerflow_http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",
+          route="POST /v1/transfers",method="POST",code="201",le="0.25"}
         values: '0+1690x180'
-      - series: 'ledgerflow_http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="409",le="0.25"}'
+      - series: >-
+          ledgerflow_http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",
+          route="POST /v1/transfers",method="POST",code="409",le="0.25"}
         values: '0+300x180'
-      - series: 'ledgerflow_http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="500",le="0.25"}'
+      - series: >-
+          ledgerflow_http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",
+          route="POST /v1/transfers",method="POST",code="500",le="0.25"}
         values: '0+1x180'
       # A third of transfers declined or invalid, none failing on our side.
       - series: 'ledgerflow_transfers_total{job="ledgerflow",namespace="ledgerflow",kind="transfer",status="completed"}'
@@ -145,7 +151,9 @@ tests:
         values: '1x30'
       - series: 'ledgerflow_http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="201"}'
         values: '0+1000x30'
-      - series: 'ledgerflow_http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="201",le="0.25"}'
+      - series: >-
+          ledgerflow_http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",
+          route="POST /v1/transfers",method="POST",code="201",le="0.25"}
         values: '0+800x30'
     alert_rule_test:
       - eval_time: 10m
