@@ -1,0 +1,65 @@
+# Staging: same shape as prod, smaller and faster to promote. Identifiers
+# below come from `terraform output` in terraform/environments/staging.
+# The image tag is not set here; it lives in gitops/envs/staging/ledgerflow.yaml
+# so a release is a one-line change.
+
+config:
+  logLevel: debug
+  webhookUrl: https://webhooks.staging.example.com/ledgerflow
+
+externalSecrets:
+  enabled: true
+  region: us-east-1
+  roleArn: arn:aws:iam::111111111111:role/ledgerflow-staging-app-secrets
+  database:
+    secretArn: arn:aws:secretsmanager:us-east-1:111111111111:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf
+    host: ledgerflow-staging.c0000000000.us-east-1.rds.amazonaws.com
+  webhook:
+    secretName: ledgerflow/staging/webhook
+
+reloader:
+  enabled: true
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    memory: 384Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+
+ingress:
+  enabled: true
+  host: ledgerflow.staging.internal.example.com
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internal
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:111111111111:certificate/00000000-0000-0000-0000-000000000000
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/healthcheck-path: /readyz
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=20
+
+networkPolicy:
+  enabled: true
+  ingressCIDRs: ["10.30.0.0/16"]
+  databaseCIDRs: ["10.30.144.0/24", "10.30.145.0/24", "10.30.146.0/24"]
+
+serviceMonitor:
+  enabled: true
+
+rollout:
+  enabled: true
+  steps:
+    - setWeight: 25
+    - pause: {duration: 2m}
+    - setWeight: 50
+    - pause: {duration: 2m}
+  analysis:
+    enabled: true
+    interval: 30s
+    failureLimit: 1
