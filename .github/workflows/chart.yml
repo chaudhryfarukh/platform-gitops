@@ -6,6 +6,7 @@ on:
       - charts/**
       - gitops/**
       - observability/**
+      - policies/**
       - local/**
       - scripts/render-addons.sh
       - ct.yaml
@@ -17,6 +18,7 @@ on:
       - charts/**
       - gitops/**
       - observability/**
+      - policies/**
       - local/**
       - scripts/render-addons.sh
       - ct.yaml
@@ -29,6 +31,9 @@ permissions:
 env:
   HELM_VERSION: v3.22.2
   KUBECONFORM_VERSION: v0.7.0
+  # Matches the Kyverno the clusters run (gitops/root/values.yaml).
+  KYVERNO_VERSION: v1.20.0
+  KYVERNO_CLI_SHA256: 06b8f3ca7b5626473be8fb4d343ad54ab84e317142766f72420e7d44b80942e2
 
 jobs:
   lint-and-validate:
@@ -43,17 +48,22 @@ jobs:
         with:
           version: ${{ env.HELM_VERSION }}
 
-      - name: Install kubeconform
+      - name: Install kubeconform and the kyverno CLI
         run: |
           mkdir -p "$HOME/.local/bin"
           curl -sSfL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
             | tar -xz -C "$HOME/.local/bin" kubeconform
+          curl -sSfL -o kyverno.tgz \
+            "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_VERSION}/kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz"
+          echo "${KYVERNO_CLI_SHA256}  kyverno.tgz" | sha256sum -c -
+          tar -xzf kyverno.tgz -C "$HOME/.local/bin" kyverno && rm kyverno.tgz
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - run: make chart-lint
       # kubectl is preinstalled on the runner and embeds kustomize.
       - run: make manifests KUSTOMIZE="kubectl kustomize"
       - run: make kubeconform
+      - run: make policies KUSTOMIZE="kubectl kustomize"
 
   chart-testing:
     name: chart-testing lint
@@ -102,6 +112,10 @@ jobs:
           mkdir -p "$HOME/.local/bin"
           curl -sSfL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
             | tar -xz -C "$HOME/.local/bin" kubeconform
+          curl -sSfL -o kyverno.tgz \
+            "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_VERSION}/kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz"
+          echo "${KYVERNO_CLI_SHA256}  kyverno.tgz" | sha256sum -c -
+          tar -xzf kyverno.tgz -C "$HOME/.local/bin" kyverno && rm kyverno.tgz
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - run: scripts/render-addons.sh ${{ matrix.environment }}
