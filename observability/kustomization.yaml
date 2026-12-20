@@ -1,0 +1,19 @@
+# Deployed by the `observability` Argo CD Application into the monitoring
+# namespace. Grafana's sidecar loads any ConfigMap labelled grafana_dashboard.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+
+resources:
+  - rules/ledgerflow.yaml
+
+configMapGenerator:
+  - name: grafana-dashboard-ledgerflow
+    files:
+      - dashboards/ledgerflow.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      # A stable name: a hash suffix would briefly leave two copies of the
+      # dashboard loaded on every change.
+      disableNameSuffixHash: true
