@@ -4,7 +4,7 @@
 image:
   # Lower case: registries reject upper-case repository names. Replace
   # "owner" with the GitHub organisation that publishes the image.
-  repository: ghcr.io/owner/ledgerflow
+  repository: ghcr.io/chaudhryfarukh/ledgerflow
   # Defaults to the chart appVersion.
   tag: ""
   # sha256:... When set the image is pulled by digest; the tag stays only for

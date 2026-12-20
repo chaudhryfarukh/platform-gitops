@@ -1,6 +1,6 @@
 # ledgerflow chart
 
-Deploys the [ledgerflow](https://github.com/OWNER/ledgerflow) API. The same
+Deploys the [ledgerflow](https://github.com/chaudhryfarukh/ledgerflow) API. The same
 chart serves a laptop kind cluster (plain Deployment, pre-created Secret) and
 EKS (Argo Rollouts canary, External Secrets, ALB, ServiceMonitor); the
 difference is entirely in values.

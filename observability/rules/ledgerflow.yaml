@@ -110,7 +110,7 @@ spec:
           annotations:
             summary: ledgerflow is burning its 99.9% availability budget at 6x or more
             description: '{{ $value | humanizePercentage }} of requests in {{ $labels.namespace }} are failing with 5xx.'
-            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowAvailabilityBudgetBurnFast.md
+            runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowAvailabilityBudgetBurnFast.md
         - alert: LedgerflowAvailabilityBudgetBurnSlow
           expr: |
             (
@@ -131,7 +131,7 @@ spec:
           annotations:
             summary: ledgerflow will exhaust its availability budget before the 30-day window ends
             description: '{{ $value | humanizePercentage }} of requests in {{ $labels.namespace }} are failing with 5xx.'
-            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowAvailabilityBudgetBurnSlow.md
+            runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowAvailabilityBudgetBurnSlow.md
         - alert: LedgerflowLatencyBudgetBurnFast
           expr: |
             (
@@ -152,7 +152,7 @@ spec:
           annotations:
             summary: ledgerflow is burning its latency budget (99% under 250 ms) at 6x or more
             description: '{{ $value | humanizePercentage }} of requests in {{ $labels.namespace }} take longer than 250 ms.'
-            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowLatencyBudgetBurnFast.md
+            runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowLatencyBudgetBurnFast.md
         - alert: LedgerflowLatencyBudgetBurnSlow
           expr: |
             (
@@ -173,7 +173,7 @@ spec:
           annotations:
             summary: ledgerflow will exhaust its latency budget before the 30-day window ends
             description: '{{ $value | humanizePercentage }} of requests in {{ $labels.namespace }} take longer than 250 ms.'
-            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowLatencyBudgetBurnSlow.md
+            runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowLatencyBudgetBurnSlow.md
 
     - name: ledgerflow-operations
       rules:
@@ -185,7 +185,7 @@ spec:
             severity: page
           annotations:
             summary: Prometheus has no healthy ledgerflow target, so the SLO alerts cannot fire
-            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowMetricsAbsent.md
+            runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowMetricsAbsent.md
         # Every replica reports the same database-wide value, hence max.
         - alert: LedgerflowOutboxLagHigh
           expr: max by (namespace) (ledgerflow_outbox_lag_seconds{job="ledgerflow"}) > 60
@@ -195,7 +195,7 @@ spec:
           annotations:
             summary: Webhook delivery is running behind
             description: The oldest undelivered outbox event in {{ $labels.namespace }} is {{ $value | humanizeDuration }} old.
-            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxLagHigh.md
+            runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxLagHigh.md
         # Events are waiting and nothing has been delivered for 15 minutes: the
         # receiver is down, egress is broken or the dispatchers are stuck. Lag
         # alone cannot tell that apart from one event in a long backoff while
@@ -213,7 +213,7 @@ spec:
           annotations:
             summary: Webhook delivery has stopped
             description: '{{ $value | printf "%.0f" }} outbox events in {{ $labels.namespace }} are waiting and none has been delivered for 15 minutes.'
-            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxStalled.md
+            runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxStalled.md
         # Delivery attempts that used up their retries. ledgerflow marks the
         # event failed and never tries it again, so each one is a webhook a
         # receiver will not get without someone redelivering it. The second
@@ -233,7 +233,7 @@ spec:
           annotations:
             summary: Webhook events were abandoned after their last delivery attempt
             description: At least one outbox event in {{ $labels.namespace }} used up its delivery attempts in the last 15 minutes and will not be retried.
-            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxEventsAbandoned.md
+            runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxEventsAbandoned.md
         # Money-moving operations that failed on our side (status="error", a
         # 5xx). declined (409/422: insufficient funds, a risk limit) and
         # invalid (other 4xx) are business outcomes, and replayed is an
@@ -257,7 +257,7 @@ spec:
             description: >-
               {{ $value | humanizePercentage }} of money-moving operations in {{ $labels.namespace }}
               ended in status="error" over the last 10 minutes.
-            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowTransferErrors.md
+            runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowTransferErrors.md
         - alert: LedgerflowPodRestarting
           expr: increase(kube_pod_container_status_restarts_total{namespace="ledgerflow",container="ledgerflow"}[30m]) > 3
           labels:
@@ -265,4 +265,4 @@ spec:
           annotations:
             summary: A ledgerflow pod keeps restarting
             description: '{{ $labels.pod }} restarted {{ $value | printf "%.0f" }} times in the last 30 minutes.'
-            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowPodRestarting.md
+            runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowPodRestarting.md

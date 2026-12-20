@@ -1,7 +1,4 @@
-# Platform owns everything by default.
-*                         @OWNER/platform
-
-# A prod release needs the service owners as well as platform.
-/gitops/envs/prod/        @OWNER/platform @OWNER/ledgerflow
-/charts/ledgerflow/       @OWNER/platform @OWNER/ledgerflow
-/observability/           @OWNER/platform @OWNER/ledgerflow
+# Single maintainer for now. In an organisation this splits into teams:
+# @org/platform owns everything, and prod releases, the chart and alerting
+# also need @org/ledgerflow, the service owners.
+*                         @chaudhryfarukh

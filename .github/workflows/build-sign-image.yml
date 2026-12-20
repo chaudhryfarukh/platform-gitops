@@ -7,7 +7,7 @@ name: build-sign-image
 #
 #   jobs:
 #     image:
-#       uses: OWNER/platform-gitops/.github/workflows/build-sign-image.yml@main
+#       uses: chaudhryfarukh/platform-gitops/.github/workflows/build-sign-image.yml@main
 #       permissions:
 #         contents: read
 #         packages: write
@@ -15,15 +15,15 @@ name: build-sign-image
 #       with:
 #         image: ghcr.io/${{ github.repository }}   # lower-cased below
 #
-#   cosign verify ghcr.io/owner/ledgerflow@sha256:... \
+#   cosign verify ghcr.io/chaudhryfarukh/ledgerflow@sha256:... \
 #     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-#     --certificate-identity-regexp '^https://github.com/OWNER/platform-gitops/.github/workflows/build-sign-image.yml@refs/'
+#     --certificate-identity-regexp '^https://github.com/chaudhryfarukh/platform-gitops/.github/workflows/build-sign-image.yml@refs/'
 
 on:
   workflow_call:
     inputs:
       image:
-        description: Image name without tag, e.g. ghcr.io/owner/ledgerflow. Lower-cased before use.
+        description: Image name without tag, e.g. ghcr.io/chaudhryfarukh/ledgerflow. Lower-cased before use.
         type: string
         required: true
       context:
