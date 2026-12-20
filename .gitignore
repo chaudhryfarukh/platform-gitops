@@ -1,0 +1,34 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan*
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Local tooling and build output
+build/
+.bin/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+*.tgz
+charts/*/charts/
+
+# Secrets and editor noise
+.env
+.env.*
+*.pem
+*.key
+kubeconfig*
+.DS_Store
+.idea/
+.vscode/
