@@ -1,0 +1,31 @@
+{{- if .Values.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "ledgerflow.fullname" . }}
+  labels:
+    {{- include "ledgerflow.labels" . | nindent 4 }}
+    {{- with .Values.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace }}
+  # Only the root Service: canary and stable select the same pods, and
+  # scraping through all three would triple every series.
+  selector:
+    matchLabels:
+      {{- include "ledgerflow.selectorLabels" . | nindent 6 }}
+      ledgerflow.io/service-role: root
+  {{- if .Values.rollout.enabled }}
+  # Lets the canary analysis tell the new ReplicaSet's pods from the old ones.
+  podTargetLabels:
+    - rollouts-pod-template-hash
+  {{- end }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.serviceMonitor.interval }}
+      scrapeTimeout: 10s
+{{- end }}
