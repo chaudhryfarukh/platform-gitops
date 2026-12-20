@@ -1,6 +1,6 @@
 # Runs offline against a mocked AWS provider: checks that the node groups and
-# add-ons take their versions from the control plane, not what EKS does with
-# them.
+# add-ons take their versions from the control plane and that an AMI release
+# pin matches it, not what EKS does with them.
 
 mock_provider "aws" {
   mock_data "aws_caller_identity" {
@@ -76,4 +76,27 @@ run "addons_use_the_default_for_the_cluster_minor" {
     condition     = aws_eks_addon.coredns.addon_version == "v1.12.4-eksbuild.1"
     error_message = "CoreDNS should be pinned to the looked-up version."
   }
+}
+
+run "release_pins_every_group" {
+  command = plan
+
+  variables {
+    node_release_version = "1.35.2-20261210"
+  }
+
+  assert {
+    condition     = aws_eks_node_group.this["general"].release_version == "1.35.2-20261210"
+    error_message = "node_release_version should reach the node groups."
+  }
+}
+
+run "release_for_another_minor" {
+  command = plan
+
+  variables {
+    node_release_version = "1.34.6-20261210"
+  }
+
+  expect_failures = [var.node_release_version]
 }

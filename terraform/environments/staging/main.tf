@@ -35,10 +35,11 @@ module "vpc" {
 module "eks" {
   source = "../../modules/eks"
 
-  name               = local.name
-  kubernetes_version = var.kubernetes_version
-  subnet_ids         = module.vpc.private_subnet_ids
-  admin_role_arns    = var.admin_role_arns
+  name                 = local.name
+  kubernetes_version   = var.kubernetes_version
+  node_release_version = var.node_release_version
+  subnet_ids           = module.vpc.private_subnet_ids
+  admin_role_arns      = var.admin_role_arns
 
   # Public endpoint so engineers can kubectl without the VPN; office/VPN
   # egress only.

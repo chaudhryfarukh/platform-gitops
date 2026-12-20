@@ -54,6 +54,18 @@ variable "node_groups" {
   }
 }
 
+variable "node_release_version" {
+  description = "EKS-optimized AL2023 AMI release for all node groups, such as \"1.35.2-20261210\". null leaves the groups on the release they run (the newest one when they were created or last upgraded). Changing it replaces the nodes a third at a time."
+  type        = string
+  default     = null
+
+  # A release belongs to one Kubernetes minor, so the two change together.
+  validation {
+    condition     = var.node_release_version == null ? true : startswith(var.node_release_version, "${var.kubernetes_version}.")
+    error_message = "node_release_version must be a release for kubernetes_version (\"<kubernetes_version>.<patch>-<date>\"); raise both in the same change."
+  }
+}
+
 variable "log_retention_days" {
   description = "Retention for control plane logs."
   type        = number

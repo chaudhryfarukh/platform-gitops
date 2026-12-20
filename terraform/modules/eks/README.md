@@ -28,6 +28,12 @@ changes.
   control plane, then kube-proxy and the CNI, then the nodes, then CoreDNS
   and the EBS CSI driver. Do not update add-ons from the console: the next
   apply would try to move them back, and EKS refuses add-on downgrades.
+- `node_release_version` pins the EKS-optimized AMI release. Raising it is
+  how nodes move to a patched AMI: EKS replaces up to a third of each group
+  at a time (`update_config`), draining nodes within PodDisruptionBudgets,
+  and fails the update rather than force-evicting if a pod cannot leave
+  within 15 minutes. It must belong to `kubernetes_version`'s minor, so an
+  upgrade changes both or sets it back to null.
 - Node group `desired_size` is ignored after creation, leaving room for a
   node autoscaler (not yet installed, see the roadmap).
 
@@ -76,6 +82,7 @@ module "eks" {
 | log\_retention\_days | Retention for control plane logs. | `number` | `365` | no |
 | name | Cluster name. | `string` | n/a | yes |
 | node\_groups | Managed node groups keyed by name. | <pre>map(object({<br/>    instance_types = list(string)<br/>    capacity_type  = optional(string, "ON_DEMAND")<br/>    min_size       = number<br/>    max_size       = number<br/>    desired_size   = number<br/>    disk_size_gb   = optional(number, 50)<br/>    labels         = optional(map(string), {})<br/>  }))</pre> | n/a | yes |
+| node\_release\_version | EKS-optimized AL2023 AMI release for all node groups, such as "1.35.2-20261210". null leaves the groups on the release they run (the newest one when they were created or last upgraded). Changing it replaces the nodes a third at a time. | `string` | `null` | no |
 | public\_access\_cidrs | CIDRs allowed to reach the public API endpoint. Ignored when endpoint\_public\_access is false. | `list(string)` | `[]` | no |
 | subnet\_ids | Private subnets for the control plane ENIs and the node groups. | `list(string)` | n/a | yes |
 | tags | Extra tags for resources in this module. | `map(string)` | `{}` | no |
