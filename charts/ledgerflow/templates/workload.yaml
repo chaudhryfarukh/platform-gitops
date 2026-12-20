@@ -2,6 +2,7 @@ apiVersion: {{ include "ledgerflow.workloadAPIVersion" . }}
 kind: {{ include "ledgerflow.workloadKind" . }}
 metadata:
   name: {{ include "ledgerflow.fullname" . }}
+  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "ledgerflow.labels" . | nindent 4 }}
     app.kubernetes.io/component: server

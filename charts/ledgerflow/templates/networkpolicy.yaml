@@ -6,6 +6,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: {{ include "ledgerflow.fullname" . }}
+  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "ledgerflow.labels" . | nindent 4 }}
 spec:

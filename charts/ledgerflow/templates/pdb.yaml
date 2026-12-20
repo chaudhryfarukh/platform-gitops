@@ -3,6 +3,7 @@ apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
   name: {{ include "ledgerflow.fullname" . }}
+  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "ledgerflow.labels" . | nindent 4 }}
 spec:

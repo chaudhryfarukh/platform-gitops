@@ -8,6 +8,7 @@ metadata:
   # Fixed name: both hook delete policies remove the previous run first, and
   # the last run stays around for `kubectl logs` until the next release.
   name: {{ include "ledgerflow.fullname" . }}-migrate
+  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "ledgerflow.labels" . | nindent 4 }}
     app.kubernetes.io/component: migrate
