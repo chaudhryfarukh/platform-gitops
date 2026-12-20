@@ -13,7 +13,7 @@ targetRevision: main
 # Sync waves: Argo CD only starts a wave once everything in the previous one is
 # healthy (see the Application health check in platform/argo-cd/values.yaml).
 #   -6  Prometheus Operator CRDs, so every add-on can ship a ServiceMonitor
-#   -5  argo-cd, cert-manager, metrics-server
+#   -5  argo-cd, cert-manager, metrics-server, kyverno
 #   -4  CRD-owning controllers that cert-manager issues webhook certs for
 #   -3  platform-config (StorageClass, platform secrets), needs ESO CRDs
 #   -2  kube-prometheus-stack, needs gp3 and the Grafana/Alertmanager secrets
@@ -46,6 +46,16 @@ apps:
     chart: metrics-server
     version: 3.14.0
     syncWave: -5
+  kyverno:
+    namespace: kyverno
+    repoURL: https://kyverno.github.io/kyverno/
+    chart: kyverno
+    # Kyverno v1.20.0. It runs only the policies.kyverno.io types; legacy
+    # ClusterPolicy objects are no longer enforced from this release on.
+    version: 3.10.0
+    syncWave: -5
+    # The policy CRDs exceed the 256 KiB last-applied annotation limit.
+    serverSideApply: true
   external-secrets:
     namespace: external-secrets
     repoURL: https://charts.external-secrets.io

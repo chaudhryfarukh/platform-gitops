@@ -1,0 +1,29 @@
+# Admission control for the policies in /policies. Only the admission and
+# reports controllers run: nothing here generates resources, mutates existing
+# ones or cleans up, so the background and cleanup controllers would idle.
+
+admissionController:
+  # The signature policy fails closed: while no admission controller answers,
+  # pods in policed namespaces cannot be created. Three replicas (the chart
+  # adds a PDB) keep a node drain or a zone outage from getting there.
+  replicas: 3
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/component: admission-controller
+          app.kubernetes.io/instance: kyverno
+  serviceMonitor:
+    enabled: true
+
+reportsController:
+  serviceMonitor:
+    enabled: true
+
+backgroundController:
+  enabled: false
+
+cleanupController:
+  enabled: false
