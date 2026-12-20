@@ -151,3 +151,9 @@ module "backup" {
   copy_region   = var.dr_region
   sns_topic_arn = module.notifications.topic_arn
 }
+
+module "waf" {
+  source = "../../modules/waf"
+
+  name = local.name
+}

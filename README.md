@@ -66,7 +66,7 @@ picture, including subnets, IAM roles and failure modes, is in
 
 | Path | Contents |
 | --- | --- |
-| [`terraform/modules`](terraform/modules) | `vpc`, `eks`, `rds-postgres`, `backup`, `irsa`, `secrets`, `notifications`, `budget`, each with a README |
+| [`terraform/modules`](terraform/modules) | `vpc`, `eks`, `rds-postgres`, `backup`, `waf`, `irsa`, `secrets`, `notifications`, `budget`, each with a README |
 | [`terraform/environments`](terraform/environments) | `staging` and `prod` roots, S3 state with native locking |
 | [`terraform/bootstrap`](terraform/bootstrap) | state bucket and GitHub OIDC roles, run once per account |
 | [`charts/ledgerflow`](charts/ledgerflow) | the service chart: Deployment or Rollout, ExternalSecret, migration Job, PDB, HPA, NetworkPolicy, ServiceMonitor |
@@ -217,6 +217,8 @@ thresholds. Rollback is reverting the PR. Details:
   `0.25` bucket, so ledgerflow must keep that bucket boundary.
 - The NetworkPolicy allows ingress from the whole VPC CIDR because ALB target
   IPs come from the private subnets; it does not narrow to the ALB itself.
+- WAF blocks are logged but nothing alerts on them, so a managed rule that
+  starts rejecting legitimate requests shows up first as 403s at clients.
 - Prod has no copy of its data outside `me-central-1` until the residency
   question in ADR 0006 is answered; a regional outage means waiting for the
   region. Where cross-region copies exist (staging), the recovery environment

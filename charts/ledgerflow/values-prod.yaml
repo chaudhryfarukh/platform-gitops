@@ -49,6 +49,9 @@ ingress:
     alb.ingress.kubernetes.io/healthcheck-path: /readyz
     alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=20
     alb.ingress.kubernetes.io/load-balancer-attributes: deletion_protection.enabled=true
+    # terraform output waf_web_acl_arn. Removing this line does not detach the
+    # web ACL; set it to "none" for that.
+    alb.ingress.kubernetes.io/wafv2-acl-arn: arn:aws:wafv2:me-central-1:604197385521:regional/webacl/ledgerflow-prod/d31ad1f7-8269-44fa-9b21-c93a74aa7e60
 
 networkPolicy:
   enabled: true
