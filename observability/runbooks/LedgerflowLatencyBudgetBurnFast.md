@@ -1,6 +1,7 @@
 # LedgerflowLatencyBudgetBurnFast
 
 **Severity:** page. **SLO:** 99% of API requests complete within 250 ms over 30 days.
+Measured with the `le="0.25"` bucket of `ledgerflow_http_request_duration_seconds`.
 
 ## Meaning
 
@@ -28,8 +29,13 @@ start failing soon after this.
 ## Common causes
 
 - Pods throttled or under-provisioned after a traffic increase.
-- Lock contention on a few hot accounts (many transfers touching the same
-  balance rows).
+- Lock contention on a few hot accounts. Every deposit and withdrawal in a
+  currency locks that currency's settlement account, a known ledgerflow
+  limitation; a burst of them queues behind one row. ledgerflow sets
+  `lock_timeout` to 5 s and `statement_timeout` to 10 s, so the worst cases
+  turn into 5xx rather than hanging.
+- Requests waiting for a database connection: per-pod pool size is
+  `pool_max_conns` in `DATABASE_URL` (default 4 on 2-vCPU nodes).
 - RDS storage autoscaling or a burst-credit drop on smaller instance classes.
 
 ## Escalate
