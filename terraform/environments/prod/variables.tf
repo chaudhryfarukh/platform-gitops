@@ -1,0 +1,24 @@
+variable "account_id" {
+  description = "AWS account for this environment. The provider refuses to run against any other."
+  type        = string
+}
+
+variable "region" {
+  description = "AWS region."
+  type        = string
+}
+
+variable "kubernetes_version" {
+  description = "EKS version."
+  type        = string
+}
+
+variable "admin_role_arns" {
+  description = "IAM roles that get cluster-admin through EKS access entries."
+  type        = list(string)
+}
+
+variable "github_repository" {
+  description = "owner/name of this repository, recorded in tags."
+  type        = string
+}
