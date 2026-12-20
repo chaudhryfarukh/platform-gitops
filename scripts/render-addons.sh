@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Render every add-on Application in gitops/root with the values Argo CD would
-# pass it, then validate the output with kubeconform. Catches values that the
-# upstream chart rejects or renders into invalid objects before Argo CD does.
+# pass it, then validate the output with kubeconform and the cluster-wide
+# Kyverno policy. Catches values that the upstream chart rejects or renders
+# into invalid or inadmissible objects before Argo CD does.
 #
 #   scripts/render-addons.sh <environment>
 #
@@ -56,3 +57,10 @@ kubeconform -strict -summary -ignore-missing-schemas \
   -schema-location default \
   -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
   "$out"/*.yaml
+
+# disallow-latest-tag applies to every namespace, so every add-on has to pass
+# it as rendered, or Kyverno would block its next sync.
+resources=()
+for f in "$out"/*.yaml; do resources+=(--resource "$f"); done
+kyverno apply "$root/policies/disallow-latest-tag.yaml" "${resources[@]}" --remove-color \
+  --crd-paths "$root/policies/tests/crds/rollout.yaml"
