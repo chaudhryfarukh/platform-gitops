@@ -32,11 +32,13 @@ tests:
       - {eval_time: 3h, alertname: LedgerflowOutboxLagHigh, exp_alerts: []}
       - {eval_time: 3h, alertname: LedgerflowMetricsAbsent, exp_alerts: []}
     promql_expr_test:
-      - expr: ledgerflow:http_errors:ratio_rate1h
+      # Compared in parts per million: the order in which `sum` adds series is
+      # not fixed, so the last bit of the raw ratio differs between runs.
+      - expr: round(ledgerflow:http_errors:ratio_rate1h * 1e6)
         eval_time: 3h
         exp_samples:
-          - labels: 'ledgerflow:http_errors:ratio_rate1h{namespace="ledgerflow"}'
-            value: 0.0005
+          - labels: '{namespace="ledgerflow"}'
+            value: 500
 
   - name: 3% errors pages within minutes
     interval: 1m
