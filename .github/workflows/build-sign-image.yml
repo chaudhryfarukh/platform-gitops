@@ -13,9 +13,9 @@ name: build-sign-image
 #         packages: write
 #         id-token: write
 #       with:
-#         image: ghcr.io/${{ github.repository }}
+#         image: ghcr.io/${{ github.repository }}   # lower-cased below
 #
-#   cosign verify ghcr.io/OWNER/ledgerflow@sha256:... \
+#   cosign verify ghcr.io/owner/ledgerflow@sha256:... \
 #     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
 #     --certificate-identity-regexp '^https://github.com/OWNER/platform-gitops/.github/workflows/build-sign-image.yml@refs/'
 
@@ -23,7 +23,7 @@ on:
   workflow_call:
     inputs:
       image:
-        description: Image name without tag, e.g. ghcr.io/owner/ledgerflow
+        description: Image name without tag, e.g. ghcr.io/owner/ledgerflow. Lower-cased before use.
         type: string
         required: true
       context:
@@ -63,9 +63,15 @@ jobs:
     outputs:
       digest: ${{ steps.build.outputs.digest }}
       version: ${{ steps.meta.outputs.version }}
-    env:
-      IMAGE: ${{ inputs.image }}
     steps:
+      # Registries reject upper case in repository names, and
+      # ghcr.io/${{ github.repository }} keeps the owner's capitalisation.
+      - name: Normalise image name
+        id: image
+        env:
+          IMAGE: ${{ inputs.image }}
+        run: echo "name=${IMAGE,,}" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -83,7 +89,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ${{ inputs.image }}
+          images: ${{ steps.image.outputs.name }}
           tags: |
             type=semver,pattern={{version}}
             type=sha,format=long
@@ -111,7 +117,7 @@ jobs:
         if: inputs.push
         uses: anchore/sbom-action@cbc38865ddc58538a945a03d89c790e960422bf2 # v0.24.4
         with:
-          image: ${{ inputs.image }}@${{ steps.build.outputs.digest }}
+          image: ${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}
           format: spdx-json
           output-file: sbom.spdx.json
           upload-artifact: true
@@ -123,6 +129,7 @@ jobs:
       - name: Sign and attest
         if: inputs.push
         env:
+          IMAGE: ${{ steps.image.outputs.name }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           cosign sign --yes "${IMAGE}@${DIGEST}"
@@ -134,6 +141,7 @@ jobs:
       - name: Verify signature and SBOM attestation
         if: inputs.push
         env:
+          IMAGE: ${{ steps.image.outputs.name }}
           DIGEST: ${{ steps.build.outputs.digest }}
           IDENTITY_REGEXP: ^https://github\.com/[^/]+/[^/]+/\.github/workflows/build-sign-image\.yml@refs/.+$
         run: |
