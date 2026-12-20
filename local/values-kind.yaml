@@ -1,0 +1,25 @@
+# Chart values for the local kind cluster: a plain Deployment, a Secret created
+# by `make kind-up`, and an image built from ../ledgerflow and loaded into kind.
+image:
+  repository: ledgerflow
+  tag: dev
+  pullPolicy: Never
+
+existingSecret: ledgerflow
+
+replicaCount: 2
+
+config:
+  logLevel: debug
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+# kind nodes carry no zone label; a DoNotSchedule zone constraint would leave
+# every pod Pending.
+topologySpread:
+  enabled: false
