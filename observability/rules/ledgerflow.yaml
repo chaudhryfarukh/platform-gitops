@@ -34,7 +34,10 @@ spec:
         - record: ledgerflow:http_requests:rate5m
           expr: sum by (namespace) (rate(ledgerflow_http_request_duration_seconds_count{job="ledgerflow",route!~"GET /(healthz|readyz|metrics)"}[5m]))
         - record: ledgerflow:http_errors:rate5m
-          expr: sum by (namespace) (rate(ledgerflow_http_request_duration_seconds_count{job="ledgerflow",route!~"GET /(healthz|readyz|metrics)",code=~"5.."}[5m]))
+          expr: |
+            sum by (namespace) (
+              rate(ledgerflow_http_request_duration_seconds_count{job="ledgerflow",route!~"GET /(healthz|readyz|metrics)",code=~"5.."}[5m])
+            )
         - record: ledgerflow:http_slow:rate5m
           expr: |
             ledgerflow:http_requests:rate5m
@@ -251,7 +254,9 @@ spec:
             severity: page
           annotations:
             summary: Money-moving operations are failing with server errors
-            description: '{{ $value | humanizePercentage }} of money-moving operations in {{ $labels.namespace }} ended in status="error" over the last 10 minutes.'
+            description: >-
+              {{ $value | humanizePercentage }} of money-moving operations in {{ $labels.namespace }}
+              ended in status="error" over the last 10 minutes.
             runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowTransferErrors.md
         - alert: LedgerflowPodRestarting
           expr: increase(kube_pod_container_status_restarts_total{namespace="ledgerflow",container="ledgerflow"}[30m]) > 3
