@@ -68,5 +68,13 @@ resource "aws_eks_addon" "ebs_csi" {
   resolve_conflicts_on_update = "OVERWRITE"
   tags                        = var.tags
 
+  # Prometheus and Alertmanager volumes are provisioned by the driver, not by
+  # Terraform, and would otherwise be untagged.
+  configuration_values = jsonencode({
+    controller = {
+      extraVolumeTags = local.propagated_tags
+    }
+  })
+
   depends_on = [aws_eks_node_group.this]
 }

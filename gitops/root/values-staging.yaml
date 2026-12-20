@@ -7,6 +7,8 @@ apps:
       clusterName: ledgerflow-staging
       region: me-central-1
       vpcId: vpc-0a3f9c21d7e64b812
+      defaultTags:
+        Environment: staging
       serviceAccount:
         annotations:
           eks.amazonaws.com/role-arn: arn:aws:iam::318745902163:role/ledgerflow-staging-aws-load-balancer-controller

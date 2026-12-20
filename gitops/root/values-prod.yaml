@@ -7,6 +7,8 @@ apps:
       clusterName: ledgerflow-prod
       region: me-central-1
       vpcId: vpc-07c1e95b2d4f8a3e6
+      defaultTags:
+        Environment: prod
       serviceAccount:
         annotations:
           eks.amazonaws.com/role-arn: arn:aws:iam::604197385521:role/ledgerflow-prod-aws-load-balancer-controller

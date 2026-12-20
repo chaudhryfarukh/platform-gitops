@@ -58,12 +58,12 @@ resource "aws_launch_template" "node" {
 
   tag_specifications {
     resource_type = "instance"
-    tags          = merge(var.tags, { Name = "${var.name}-${each.key}" })
+    tags          = merge(local.propagated_tags, { Name = "${var.name}-${each.key}" })
   }
 
   tag_specifications {
     resource_type = "volume"
-    tags          = merge(var.tags, { Name = "${var.name}-${each.key}" })
+    tags          = merge(local.propagated_tags, { Name = "${var.name}-${each.key}" })
   }
 
   tags = var.tags

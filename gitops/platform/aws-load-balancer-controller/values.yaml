@@ -21,3 +21,11 @@ enableServiceMutatorWebhook: false
 
 serviceMonitor:
   enabled: true
+
+# Load balancers, target groups and security groups the controller creates get
+# the same cost-allocation tags as everything Terraform creates. Environment
+# comes from gitops/root/values-<env>.yaml.
+defaultTags:
+  Project: ledgerflow
+  CostCenter: payments
+  ManagedBy: aws-load-balancer-controller
