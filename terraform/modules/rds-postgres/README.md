@@ -16,6 +16,16 @@ from the security groups passed in.
   row locks on balances indefinitely.
 - Multi-AZ is a required input rather than a default, so each environment
   states its choice.
+- Automated backups (point-in-time recovery) are kept for
+  `backup_retention_days` and survive deletion of the instance
+  (`delete_automated_backups = false`). With `backup_replica_region` set, RDS
+  also replicates them, transaction logs included, to that region under a key
+  created there, so a restore in the other region can pick any second inside
+  the window.
+- Every backup of the instance, including AWS Backup recovery points in the
+  same region, is encrypted with the module's KMS key. The key has the
+  maximum 30-day deletion window; destroying the module without cancelling
+  the key deletion loses those backups after that.
 
 ```hcl
 module "rds" {
@@ -54,6 +64,8 @@ module "rds" {
 | allocated\_storage\_gb | Initial gp3 storage. | `number` | `50` | no |
 | allowed\_security\_groups | Security groups allowed to connect on 5432, keyed by a static label (the IDs are usually unknown until apply). | `map(string)` | n/a | yes |
 | apply\_immediately | Apply modifications now instead of in the maintenance window. | `bool` | `false` | no |
+| backup\_replica\_region | Region to replicate automated backups to for cross-region point-in-time recovery. null turns replication off. | `string` | `null` | no |
+| backup\_replica\_retention\_days | Retention of the replicated automated backups. null uses backup\_retention\_days. | `number` | `null` | no |
 | backup\_retention\_days | Automated backup (PITR) retention. | `number` | `14` | no |
 | database\_name | Database created at launch. | `string` | `"ledgerflow"` | no |
 | deletion\_protection | Block deletion at the API level. | `bool` | `true` | no |
@@ -73,6 +85,8 @@ module "rds" {
 | Name | Description |
 | ---- | ----------- |
 | address | Hostname of the instance (follows the primary on Multi-AZ failover). |
+| arn | Instance ARN, for AWS Backup selections. |
+| backup\_replica\_arn | ARN of the replicated automated backups in the replica region, or null. |
 | database\_name | Name of the initial database. |
 | kms\_key\_arn | KMS key encrypting storage and the master secret; readers of the secret need kms:Decrypt on it. |
 | master\_user\_secret\_arn | ARN of the RDS-managed Secrets Manager secret holding username and password. |

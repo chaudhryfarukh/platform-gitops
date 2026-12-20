@@ -1,3 +1,8 @@
+output "arn" {
+  description = "Instance ARN, for AWS Backup selections."
+  value       = aws_db_instance.this.arn
+}
+
 output "address" {
   description = "Hostname of the instance (follows the primary on Multi-AZ failover)."
   value       = aws_db_instance.this.address
@@ -26,4 +31,9 @@ output "kms_key_arn" {
 output "security_group_id" {
   description = "Security group attached to the instance."
   value       = aws_security_group.db.id
+}
+
+output "backup_replica_arn" {
+  description = "ARN of the replicated automated backups in the replica region, or null."
+  value       = try(aws_db_instance_automated_backups_replication.this[0].id, null)
 }

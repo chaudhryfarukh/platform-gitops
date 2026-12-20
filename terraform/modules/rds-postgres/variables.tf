@@ -69,6 +69,23 @@ variable "backup_retention_days" {
   }
 }
 
+variable "backup_replica_region" {
+  description = "Region to replicate automated backups to for cross-region point-in-time recovery. null turns replication off."
+  type        = string
+  default     = null
+}
+
+variable "backup_replica_retention_days" {
+  description = "Retention of the replicated automated backups. null uses backup_retention_days."
+  type        = number
+  default     = null
+
+  validation {
+    condition     = var.backup_replica_retention_days == null ? true : (var.backup_replica_retention_days >= 1 && var.backup_replica_retention_days <= 35)
+    error_message = "Replicated automated backups keep 1 to 35 days."
+  }
+}
+
 variable "deletion_protection" {
   description = "Block deletion at the API level."
   type        = bool

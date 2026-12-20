@@ -11,3 +11,8 @@ admin_role_arns = [
 # first few real bills.
 monthly_budget_usd    = 400
 alert_email_endpoints = ["platform-alerts@ledgerflow.example.com"]
+
+# Staging is seeded with test data only, so copying it out of the region
+# raises no residency question. It replicates now and is where cross-region
+# restores get rehearsed. If staging ever receives customer data, remove this.
+dr_region = "eu-west-2"

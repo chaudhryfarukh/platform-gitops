@@ -44,3 +44,8 @@ output "alerts_topic_arn" {
   description = "SNS topic for budget and backup alerts; subscribe the on-call integration here."
   value       = module.notifications.topic_arn
 }
+
+output "database_backup_replica_arn" {
+  description = "Replicated automated backups in dr_region, the source for a cross-region point-in-time restore."
+  value       = module.rds.backup_replica_arn
+}
