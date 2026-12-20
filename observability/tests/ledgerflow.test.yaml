@@ -40,12 +40,15 @@ tests:
         values: '0+500x180'
       - series: 'ledgerflow_outbox_lag_seconds{job="ledgerflow",namespace="ledgerflow"}'
         values: '2x180'
+      - series: 'ledgerflow_outbox_pending_events{job="ledgerflow",namespace="ledgerflow"}'
+        values: '4x180'
     alert_rule_test:
       - {eval_time: 3h, alertname: LedgerflowAvailabilityBudgetBurnFast, exp_alerts: []}
       - {eval_time: 3h, alertname: LedgerflowAvailabilityBudgetBurnSlow, exp_alerts: []}
       - {eval_time: 3h, alertname: LedgerflowLatencyBudgetBurnFast, exp_alerts: []}
       - {eval_time: 3h, alertname: LedgerflowLatencyBudgetBurnSlow, exp_alerts: []}
       - {eval_time: 3h, alertname: LedgerflowOutboxLagHigh, exp_alerts: []}
+      - {eval_time: 3h, alertname: LedgerflowOutboxStalled, exp_alerts: []}
       - {eval_time: 3h, alertname: LedgerflowMetricsAbsent, exp_alerts: []}
       - {eval_time: 3h, alertname: LedgerflowTransferErrors, exp_alerts: []}
       - {eval_time: 3h, alertname: LedgerflowOutboxEventsAbandoned, exp_alerts: []}
@@ -160,14 +163,19 @@ tests:
               description: 20% of requests in ledgerflow take longer than 250 ms.
               runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowLatencyBudgetBurnFast.md
 
-  - name: outbox lag escalates from ticket to page
+  - name: outbox lag opens a ticket while deliveries continue
     interval: 1m
     input_series:
       - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
         values: '1x60'
-      # 90 s behind for 20 minutes, then stuck and growing by a minute per minute.
+      # 90 s behind for 20 minutes, then one event stuck in backoff and ageing
+      # by a minute per minute while the rest keep flowing.
       - series: 'ledgerflow_outbox_lag_seconds{job="ledgerflow",namespace="ledgerflow"}'
         values: '90x20 120+60x40'
+      - series: 'ledgerflow_outbox_pending_events{job="ledgerflow",namespace="ledgerflow"}'
+        values: '3x60'
+      - series: 'ledgerflow_outbox_deliveries_total{job="ledgerflow",namespace="ledgerflow",result="delivered"}'
+        values: '0+50x60'
     alert_rule_test:
       - eval_time: 9m
         alertname: LedgerflowOutboxLagHigh
@@ -182,18 +190,36 @@ tests:
               summary: Webhook delivery is running behind
               description: The oldest undelivered outbox event in ledgerflow is 1m 30s old.
               runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxLagHigh.md
-      - eval_time: 12m
+      # Lag is past 30 minutes by now, but deliveries continue: no page.
+      - eval_time: 50m
         alertname: LedgerflowOutboxStalled
         exp_alerts: []
-      - eval_time: 40m
+
+  - name: nothing delivered while events wait pages
+    interval: 1m
+    input_series:
+      - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
+        values: '1x40'
+      - series: 'ledgerflow_outbox_pending_events{job="ledgerflow",namespace="ledgerflow"}'
+        values: '0x10 40x30'
+      # Deliveries stop at minute 10.
+      - series: 'ledgerflow_outbox_deliveries_total{job="ledgerflow",namespace="ledgerflow",result="delivered"}'
+        values: '0+20x10 200x30'
+      - series: 'ledgerflow_outbox_deliveries_total{job="ledgerflow",namespace="ledgerflow",result="retry"}'
+        values: '0x10 1+8x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LedgerflowOutboxStalled
+        exp_alerts: []
+      - eval_time: 30m
         alertname: LedgerflowOutboxStalled
         exp_alerts:
           - exp_labels:
               severity: page
               namespace: ledgerflow
             exp_annotations:
-              summary: Webhook delivery has effectively stopped
-              description: The oldest undelivered outbox event in ledgerflow is 21m 0s old.
+              summary: Webhook delivery has stopped
+              description: 40 outbox events in ledgerflow are waiting and none has been delivered for 15 minutes.
               runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxStalled.md
 
   - name: server errors on transfers page, declines do not
