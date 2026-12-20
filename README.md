@@ -199,7 +199,8 @@ thresholds. Rollback is reverting the PR. Details:
 ## Known limitations
 
 - `terraform plan` and `apply` need the two AWS accounts; CI covers them, but
-  local checks stop at `validate`, tflint and checkov.
+  local checks stop at `validate`, tflint, checkov and module tests against
+  a mocked provider, which check the modules' logic but not what AWS accepts.
 - ledgerflow connects to PostgreSQL as the RDS master user, and with
   `sslmode=require`, which encrypts but does not verify the server
   certificate.

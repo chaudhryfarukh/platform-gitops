@@ -1,5 +1,8 @@
 # Terraform
 .terraform/
+# Roots pin provider versions; the lock files `make tf-test` leaves in
+# modules are throwaway.
+terraform/modules/*/.terraform.lock.hcl
 *.tfstate
 *.tfstate.*
 *.tfplan
