@@ -13,6 +13,12 @@ variable "kubernetes_version" {
   type        = string
 }
 
+variable "node_release_version" {
+  description = "EKS-optimized AMI release for the node groups, such as \"1.35.2-20261210\"; null keeps the current one."
+  type        = string
+  default     = null
+}
+
 variable "admin_role_arns" {
   description = "IAM roles that get cluster-admin through EKS access entries."
   type        = list(string)
