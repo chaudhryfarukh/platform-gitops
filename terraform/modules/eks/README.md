@@ -23,6 +23,11 @@ changes.
 - Instances and root volumes launched by the node groups, and volumes the
   EBS CSI driver provisions, carry the provider's `default_tags`, which AWS
   would otherwise not apply to them.
+- Node groups and add-ons take their versions from `kubernetes_version`
+  (add-ons get the EKS default for that minor), so one apply upgrades the
+  control plane, then kube-proxy and the CNI, then the nodes, then CoreDNS
+  and the EBS CSI driver. Do not update add-ons from the console: the next
+  apply would try to move them back, and EKS refuses add-on downgrades.
 - Node group `desired_size` is ignored after creation, leaving room for a
   node autoscaler (not yet installed, see the roadmap).
 
@@ -67,7 +72,7 @@ module "eks" {
 | admin\_role\_arns | IAM roles (SSO permission sets, break-glass) granted cluster-admin through EKS access entries. | `list(string)` | `[]` | no |
 | deletion\_protection | Block cluster deletion at the API level. | `bool` | `true` | no |
 | endpoint\_public\_access | Expose the API server endpoint publicly (restricted by public\_access\_cidrs). The private endpoint is always on. | `bool` | `false` | no |
-| kubernetes\_version | EKS control plane version. Node groups follow it. | `string` | n/a | yes |
+| kubernetes\_version | EKS control plane version. Node groups and the core add-ons follow it in the same apply. | `string` | n/a | yes |
 | log\_retention\_days | Retention for control plane logs. | `number` | `365` | no |
 | name | Cluster name. | `string` | n/a | yes |
 | node\_groups | Managed node groups keyed by name. | <pre>map(object({<br/>    instance_types = list(string)<br/>    capacity_type  = optional(string, "ON_DEMAND")<br/>    min_size       = number<br/>    max_size       = number<br/>    desired_size   = number<br/>    disk_size_gb   = optional(number, 50)<br/>    labels         = optional(map(string), {})<br/>  }))</pre> | n/a | yes |

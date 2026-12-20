@@ -4,7 +4,7 @@ variable "name" {
 }
 
 variable "kubernetes_version" {
-  description = "EKS control plane version. Node groups follow it."
+  description = "EKS control plane version. Node groups and the core add-ons follow it in the same apply."
   type        = string
 }
 
