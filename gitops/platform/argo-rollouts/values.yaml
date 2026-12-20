@@ -1,0 +1,12 @@
+controller:
+  # Leader election: one active, one warm standby.
+  replicas: 2
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+
+# The CLI plugin (kubectl argo rollouts) covers what we need; one less UI
+# without authentication in the cluster.
+dashboard:
+  enabled: false

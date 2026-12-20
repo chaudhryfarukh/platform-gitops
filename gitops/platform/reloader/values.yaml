@@ -1,0 +1,8 @@
+reloader:
+  isArgoRollouts: true
+  # Patch an annotation instead of an env var, so Argo CD does not see the
+  # restarted workload as drifted from git.
+  reloadStrategy: annotations
+  ignoreConfigMaps: true
+  # Workloads opt in with an annotation; nothing restarts by surprise.
+  autoReloadAll: false

@@ -1,0 +1,110 @@
+# CRDs come from the prometheus-operator-crds Application (wave -6), so every
+# earlier add-on can ship its ServiceMonitor.
+crds:
+  enabled: false
+
+prometheusOperator:
+  admissionWebhooks:
+    patch:
+      enabled: false
+    certManager:
+      enabled: true
+
+# EKS runs the control plane; these components are not scrapeable from the
+# cluster, and their default alerts would fire forever.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+defaultRules:
+  rules:
+    etcd: false
+    kubeControllerManager: false
+    kubeProxy: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+
+prometheus:
+  prometheusSpec:
+    # Pick up ServiceMonitors and rules from every namespace, not only the
+    # ones carrying this release's label.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    retention: 15d
+    retentionSize: 40GB
+    resources:
+      requests:
+        cpu: 250m
+        memory: 2Gi
+      limits:
+        memory: 4Gi
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: gp3
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 50Gi
+
+alertmanager:
+  alertmanagerSpec:
+    # Created by platform-config from Secrets Manager; mounted under
+    # /etc/alertmanager/secrets/alertmanager-receivers/.
+    secrets:
+      - alertmanager-receivers
+  config:
+    global:
+      resolve_timeout: 5m
+      slack_api_url_file: /etc/alertmanager/secrets/alertmanager-receivers/slack_webhook_url
+    route:
+      receiver: slack
+      group_by: [alertname, namespace, service]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes:
+        - receiver: "null"
+          matchers: ['alertname=~"Watchdog|InfoInhibitor"']
+        - receiver: pagerduty
+          matchers: ['severity="page"']
+          continue: true
+        - receiver: slack
+          matchers: ['severity=~"page|ticket"']
+    inhibit_rules:
+      # A fast-burn page already covers the slow-burn ticket for the same SLO.
+      - source_matchers: ['severity="page"']
+        target_matchers: ['severity="ticket"']
+        equal: [slo, namespace]
+    receivers:
+      - name: "null"
+      - name: slack
+        slack_configs:
+          - channel: "#ledgerflow-alerts"
+            send_resolved: true
+            title: '{{ .Status | toUpper }}: {{ .CommonLabels.alertname }}'
+            text: '{{ range .Alerts }}{{ .Annotations.summary }} ({{ .Annotations.runbook_url }}){{ "\n" }}{{ end }}'
+      - name: pagerduty
+        pagerduty_configs:
+          - routing_key_file: /etc/alertmanager/secrets/alertmanager-receivers/pagerduty_routing_key
+            send_resolved: true
+
+grafana:
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  # Dashboards come from ConfigMaps in git; nothing worth persisting.
+  persistence:
+    enabled: false
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL

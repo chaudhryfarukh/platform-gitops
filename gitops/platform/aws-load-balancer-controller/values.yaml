@@ -1,0 +1,23 @@
+# clusterName, region, vpcId and the IRSA annotation are per cluster and come
+# from gitops/root/values-<env>.yaml. Passing region and vpcId explicitly is
+# required: nodes block pod access to the instance metadata service.
+replicaCount: 2
+podDisruptionBudget:
+  maxUnavailable: 1
+
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller
+
+enableCertManager: true
+
+# Target pods directly (IP mode). Required for Argo Rollouts' weighted target
+# groups and avoids the extra NodePort hop.
+defaultTargetType: ip
+
+# Leave Services of type LoadBalancer alone unless they ask for this
+# controller explicitly.
+enableServiceMutatorWebhook: false
+
+serviceMonitor:
+  enabled: true

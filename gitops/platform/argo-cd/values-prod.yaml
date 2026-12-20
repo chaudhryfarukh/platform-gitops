@@ -1,0 +1,4 @@
+server:
+  replicas: 2
+repoServer:
+  replicas: 2

@@ -1,0 +1,6 @@
+# Required by the HorizontalPodAutoscaler. Two replicas so a node drain does
+# not blind every HPA in the cluster for a minute.
+replicas: 2
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
