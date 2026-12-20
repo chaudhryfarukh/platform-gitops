@@ -1,0 +1,46 @@
+{{- if .Values.ledgerflow.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ledgerflow
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: ledgerflow
+  destination:
+    {{- include "root.destination" "ledgerflow" | nindent 4 }}
+  sources:
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      path: charts/ledgerflow
+      helm:
+        releaseName: ledgerflow
+        valueFiles:
+          - values-{{ .Values.environment }}.yaml
+          # Image tag and digest: the only file a release or promotion touches.
+          - $values/gitops/envs/{{ .Values.environment }}/ledgerflow.yaml
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      ref: values
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # Remove old objects only after the new ones are healthy.
+      - PruneLast=true
+    managedNamespaceMetadata:
+      labels:
+        # The pod spec passes the restricted Pod Security Standard; enforce it
+        # so a future values change cannot quietly loosen it.
+        pod-security.kubernetes.io/enforce: restricted
+        # ALB controller marks pods Ready only once they are registered and
+        # healthy in the target group, so a rollout never outruns the ALB.
+        elbv2.k8s.aws/pod-readiness-gate-inject: enabled
+  # No automatic retry: a failed sync here usually means a failed migration,
+  # and re-running it unattended is the wrong default.
+{{- end }}

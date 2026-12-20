@@ -1,0 +1,17 @@
+# From `terraform -chdir=terraform/environments/staging output`.
+environment: staging
+
+apps:
+  aws-load-balancer-controller:
+    valuesObject:
+      clusterName: ledgerflow-staging
+      region: us-east-1
+      vpcId: vpc-0000000000000000a
+      serviceAccount:
+        annotations:
+          eks.amazonaws.com/role-arn: arn:aws:iam::111111111111:role/ledgerflow-staging-aws-load-balancer-controller
+  platform-config:
+    valuesObject:
+      environment: staging
+      region: us-east-1
+      roleArn: arn:aws:iam::111111111111:role/ledgerflow-staging-platform-secrets

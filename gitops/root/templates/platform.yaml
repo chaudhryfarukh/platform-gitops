@@ -1,0 +1,66 @@
+{{- range $name, $app := .Values.apps }}
+{{- if ne (toString $app.enabled) "false" }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $name }}
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ $app.syncWave | default 0 | quote }}
+  # Deleting the Application deletes what it deployed. Without the finalizer
+  # removing an add-on from git would orphan its resources.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  destination:
+    {{- include "root.destination" $app.namespace | nindent 4 }}
+  sources:
+    {{- if $app.path }}
+    - repoURL: {{ $.Values.repoURL }}
+      targetRevision: {{ $.Values.targetRevision }}
+      path: {{ $app.path }}
+      helm:
+        releaseName: {{ $name }}
+        {{- with $app.valuesObject }}
+        valuesObject:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+    {{- else }}
+    - repoURL: {{ $app.repoURL }}
+      chart: {{ $app.chart }}
+      targetRevision: {{ $app.version | quote }}
+      helm:
+        releaseName: {{ $name }}
+        ignoreMissingValueFiles: true
+        valueFiles:
+          - $values/gitops/platform/{{ $name }}/values.yaml
+          - $values/gitops/platform/{{ $name }}/values-{{ $.Values.environment }}.yaml
+        {{- with $app.valuesObject }}
+        valuesObject:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+    - repoURL: {{ $.Values.repoURL }}
+      targetRevision: {{ $.Values.targetRevision }}
+      ref: values
+    {{- end }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      {{- if $app.serverSideApply }}
+      - ServerSideApply=true
+      {{- end }}
+    # Add-ons install CRDs and their consumers in one sync; a retry covers the
+    # window before the API server serves a freshly created CRD.
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+{{- end }}
+{{- end }}
