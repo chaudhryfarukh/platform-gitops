@@ -34,9 +34,14 @@ spec:
     - name: podSpec
       expression: >-
         object.kind == 'CronJob' ? object.spec.jobTemplate.spec.template.spec : object.spec.template.spec
-    - name: images
+    # Helm renders an empty initContainers list as null. The API server drops
+    # it, but the CI checks run on helm output.
+    - name: containers
       expression: >-
-        (variables.podSpec.containers + variables.podSpec.?initContainers.orValue([])).map(c, c.image)
+        variables.podSpec.containers +
+        (variables.podSpec.?initContainers.orValue(null) == null ? [] : variables.podSpec.initContainers)
+    - name: images
+      expression: variables.containers.map(c, c.image)
     # A digest pins the image whatever the tag says. Otherwise the last path
     # segment needs a tag (a registry port does not count) other than latest.
     - name: unpinned

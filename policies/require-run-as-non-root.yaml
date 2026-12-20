@@ -37,9 +37,12 @@ spec:
     - name: podContext
       expression: >-
         has(variables.podSpec.securityContext) ? variables.podSpec.securityContext : {}
+    # Helm renders an empty initContainers list as null. The API server drops
+    # it, but the CI checks run on helm output.
     - name: containers
       expression: >-
-        variables.podSpec.containers + variables.podSpec.?initContainers.orValue([])
+        variables.podSpec.containers +
+        (variables.podSpec.?initContainers.orValue(null) == null ? [] : variables.podSpec.initContainers)
     # The container setting wins over the pod's, as in the kubelet.
     - name: rootContainers
       expression: >-

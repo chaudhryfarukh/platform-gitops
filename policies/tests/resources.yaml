@@ -95,7 +95,8 @@ spec:
             requests: {cpu: 100m, memory: 64Mi}
             limits: {memory: 128Mi}
 ---
-# Jobs need resources and a non-root user but no probes.
+# Jobs need resources and a non-root user but no probes. The null
+# initContainers is how Helm renders an empty list.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -106,6 +107,7 @@ spec:
     spec:
       restartPolicy: Never
       securityContext: {runAsNonRoot: true}
+      initContainers:
       containers:
         - name: migrate
           image: registry.example.com/team/app:1.4.2

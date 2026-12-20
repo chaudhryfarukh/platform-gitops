@@ -47,7 +47,7 @@ spec:
       expression: >-
         cel.bind(spec,
           object.kind == 'CronJob' ? object.spec.jobTemplate.spec.template.spec : object.spec.template.spec,
-          (spec.containers + spec.?initContainers.orValue([])).map(c, c.image))
+          (spec.containers + (spec.?initContainers.orValue(null) == null ? [] : spec.initContainers)).map(c, c.image))
   validationConfigurations:
     verifyDigest: true
     required: true

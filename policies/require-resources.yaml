@@ -34,9 +34,12 @@ spec:
     - name: podSpec
       expression: >-
         object.kind == 'CronJob' ? object.spec.jobTemplate.spec.template.spec : object.spec.template.spec
+    # Helm renders an empty initContainers list as null. The API server drops
+    # it, but the CI checks run on helm output.
     - name: containers
       expression: >-
-        variables.podSpec.containers + variables.podSpec.?initContainers.orValue([])
+        variables.podSpec.containers +
+        (variables.podSpec.?initContainers.orValue(null) == null ? [] : variables.podSpec.initContainers)
     - name: missing
       expression: >-
         variables.containers.filter(c, !(
