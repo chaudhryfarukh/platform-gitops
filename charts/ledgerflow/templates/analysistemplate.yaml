@@ -2,11 +2,12 @@
 {{- $a := .Values.rollout.analysis }}
 {{- /*
 Queries only look at pods of the canary ReplicaSet, identified by the
-rollouts-pod-template-hash label the ServiceMonitor copies onto every series.
-"{{args.canary-hash}}" is an Argo Rollouts placeholder, so it is printed
-literally rather than evaluated by Helm.
+rollouts-pod-template-hash label the ServiceMonitor copies onto every series,
+and leave out kubelet and ALB probes and Prometheus scrapes, which would
+otherwise make an idle canary look healthy. "{{args.canary-hash}}" is an Argo
+Rollouts placeholder, so it is printed literally rather than evaluated by Helm.
 */}}
-{{- $canary := printf "namespace=%q,rollouts_pod_template_hash=\"{{args.canary-hash}}\"" .Release.Namespace }}
+{{- $canary := printf "namespace=%q,rollouts_pod_template_hash=\"{{args.canary-hash}}\",route!~\"GET /(healthz|readyz|metrics)\"" .Release.Namespace }}
 apiVersion: argoproj.io/v1alpha1
 kind: AnalysisTemplate
 metadata:
@@ -19,7 +20,8 @@ spec:
   metrics:
     # An empty result means no canary traffic yet. Neither condition matches,
     # the measurement is inconclusive and the rollout pauses for a human
-    # instead of promoting a canary nobody has exercised.
+    # instead of promoting a canary nobody has exercised. 4xx responses,
+    # declined transfers among them, are correct answers and do not count.
     - name: error-rate
       interval: {{ $a.interval }}
       failureLimit: {{ $a.failureLimit }}
@@ -30,11 +32,11 @@ spec:
           address: {{ $a.prometheusAddress }}
           query: |
             (
-              sum(rate(http_request_duration_seconds_count{ {{- $canary }},status=~"5.."}[2m]))
+              sum(rate(ledgerflow_http_request_duration_seconds_count{ {{- $canary }},code=~"5.."}[2m]))
               or vector(0)
             )
             /
-            sum(rate(http_request_duration_seconds_count{ {{- $canary }}}[2m]))
+            sum(rate(ledgerflow_http_request_duration_seconds_count{ {{- $canary }}}[2m]))
     - name: p95-latency
       interval: {{ $a.interval }}
       failureLimit: {{ $a.failureLimit }}
@@ -45,6 +47,6 @@ spec:
           address: {{ $a.prometheusAddress }}
           query: |
             histogram_quantile(0.95,
-              sum by (le) (rate(http_request_duration_seconds_bucket{ {{- $canary }}}[2m]))
+              sum by (le) (rate(ledgerflow_http_request_duration_seconds_bucket{ {{- $canary }}}[2m]))
             )
 {{- end }}
