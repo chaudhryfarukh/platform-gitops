@@ -24,7 +24,7 @@ module "rds" {
   name           = "ledgerflow-prod"
   vpc_id         = module.vpc.vpc_id
   subnet_ids     = module.vpc.database_subnet_ids
-  instance_class = "db.m7g.large"
+  instance_class = "db.m6g.large"
   multi_az       = true
 
   allowed_security_groups = {

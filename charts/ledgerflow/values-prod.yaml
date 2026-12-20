@@ -4,15 +4,15 @@
 
 config:
   logLevel: info
-  webhookUrl: https://webhooks.example.com/ledgerflow
+  webhookUrl: https://events.ledgerflow.example.com/v1/webhooks
 
 externalSecrets:
   enabled: true
-  region: us-east-1
-  roleArn: arn:aws:iam::222222222222:role/ledgerflow-prod-app-secrets
+  region: me-central-1
+  roleArn: arn:aws:iam::604197385521:role/ledgerflow-prod-app-secrets
   database:
-    secretArn: arn:aws:secretsmanager:us-east-1:222222222222:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf
-    host: ledgerflow-prod.c0000000000.us-east-1.rds.amazonaws.com
+    secretArn: arn:aws:secretsmanager:me-central-1:604197385521:secret:rds!db-b81d4e07-2c6a-4f93-a5e8-7d0c19f3b2a6-Rt4vNw
+    host: ledgerflow-prod.cx3nw8pj5ryd.me-central-1.rds.amazonaws.com
   webhook:
     secretName: ledgerflow/prod/webhook
 
@@ -34,12 +34,12 @@ autoscaling:
 
 ingress:
   enabled: true
-  host: ledgerflow.internal.example.com
+  host: api.ledgerflow.example.com
   annotations:
     alb.ingress.kubernetes.io/scheme: internal
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
-    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:222222222222:certificate/00000000-0000-0000-0000-000000000000
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:me-central-1:604197385521:certificate/2d9f6a38-c1e4-47b5-8a0d-5e3b7c9f1a62
     alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
     alb.ingress.kubernetes.io/healthcheck-path: /readyz
     alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=20

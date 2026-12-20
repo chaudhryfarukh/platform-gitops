@@ -24,7 +24,7 @@ module "vpc" {
 
   name               = "ledgerflow-prod"
   cidr               = "10.40.0.0/16"
-  azs                = ["us-east-1a", "us-east-1b", "us-east-1c"]
+  azs                = ["me-central-1a", "me-central-1b", "me-central-1c"]
   cluster_name       = "ledgerflow-prod"
   single_nat_gateway = false
 }

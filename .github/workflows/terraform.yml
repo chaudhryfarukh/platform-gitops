@@ -74,9 +74,9 @@ jobs:
       matrix:
         include:
           - environment: staging
-            account-id: "111111111111"
+            account-id: "318745902163"
           - environment: prod
-            account-id: "222222222222"
+            account-id: "604197385521"
     concurrency:
       group: terraform-plan-${{ matrix.environment }}-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -94,7 +94,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::${{ matrix.account-id }}:role/platform-gitops-plan
           role-session-name: plan-pr${{ github.event.pull_request.number }}-${{ matrix.environment }}
-          aws-region: us-east-1
+          aws-region: me-central-1
           allowed-account-ids: ${{ matrix.account-id }}
 
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
@@ -170,7 +170,7 @@ jobs:
       id-token: write
     with:
       environment: staging
-      account-id: "111111111111"
+      account-id: "318745902163"
       terraform-version: 1.17.3
 
   apply-prod:
@@ -181,5 +181,5 @@ jobs:
       id-token: write
     with:
       environment: prod
-      account-id: "222222222222"
+      account-id: "604197385521"
       terraform-version: 1.17.3

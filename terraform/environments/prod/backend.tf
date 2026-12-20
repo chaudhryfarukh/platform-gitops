@@ -2,9 +2,9 @@
 # an S3 lock object next to the state, so there is no DynamoDB table to manage.
 terraform {
   backend "s3" {
-    bucket       = "ledgerflow-tfstate-222222222222"
+    bucket       = "ledgerflow-tfstate-604197385521"
     key          = "platform/prod.tfstate"
-    region       = "us-east-1"
+    region       = "me-central-1"
     encrypt      = true
     use_lockfile = true
   }

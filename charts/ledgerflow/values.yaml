@@ -30,7 +30,7 @@ externalSecrets:
   # Five minutes, not an hour: RDS rotates the master password in place, and
   # new connections fail until pods have the new value (see docs/adr/0003).
   refreshInterval: 5m
-  region: us-east-1
+  region: me-central-1
   # IRSA role (terraform output irsa_role_arns.ledgerflow_secrets).
   roleArn: ""
   database:

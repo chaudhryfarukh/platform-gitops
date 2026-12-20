@@ -5,15 +5,15 @@
 
 config:
   logLevel: debug
-  webhookUrl: https://webhooks.staging.example.com/ledgerflow
+  webhookUrl: https://events.staging.ledgerflow.example.com/v1/webhooks
 
 externalSecrets:
   enabled: true
-  region: us-east-1
-  roleArn: arn:aws:iam::111111111111:role/ledgerflow-staging-app-secrets
+  region: me-central-1
+  roleArn: arn:aws:iam::318745902163:role/ledgerflow-staging-app-secrets
   database:
-    secretArn: arn:aws:secretsmanager:us-east-1:111111111111:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf
-    host: ledgerflow-staging.c0000000000.us-east-1.rds.amazonaws.com
+    secretArn: arn:aws:secretsmanager:me-central-1:318745902163:secret:rds!db-3f6c2a91-7d4e-4b8a-9c15-e2a7f0b46d83-Xk9mPq
+    host: ledgerflow-staging.cq7mzk2fh4ta.me-central-1.rds.amazonaws.com
   webhook:
     secretName: ledgerflow/staging/webhook
 
@@ -34,12 +34,12 @@ autoscaling:
 
 ingress:
   enabled: true
-  host: ledgerflow.staging.internal.example.com
+  host: api.staging.ledgerflow.example.com
   annotations:
     alb.ingress.kubernetes.io/scheme: internal
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
-    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:111111111111:certificate/00000000-0000-0000-0000-000000000000
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:me-central-1:318745902163:certificate/8e2b4c71-5a9d-4f36-b0e8-1c7d93a6f254
     alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
     alb.ingress.kubernetes.io/healthcheck-path: /readyz
     alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=20

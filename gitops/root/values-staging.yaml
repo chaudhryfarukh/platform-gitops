@@ -5,13 +5,13 @@ apps:
   aws-load-balancer-controller:
     valuesObject:
       clusterName: ledgerflow-staging
-      region: us-east-1
-      vpcId: vpc-0000000000000000a
+      region: me-central-1
+      vpcId: vpc-0a3f9c21d7e64b812
       serviceAccount:
         annotations:
-          eks.amazonaws.com/role-arn: arn:aws:iam::111111111111:role/ledgerflow-staging-aws-load-balancer-controller
+          eks.amazonaws.com/role-arn: arn:aws:iam::318745902163:role/ledgerflow-staging-aws-load-balancer-controller
   platform-config:
     valuesObject:
       environment: staging
-      region: us-east-1
-      roleArn: arn:aws:iam::111111111111:role/ledgerflow-staging-platform-secrets
+      region: me-central-1
+      roleArn: arn:aws:iam::318745902163:role/ledgerflow-staging-platform-secrets
