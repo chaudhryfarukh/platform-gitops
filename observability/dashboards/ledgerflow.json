@@ -21,7 +21,7 @@
       "title": "Runbooks",
       "type": "link",
       "targetBlank": true,
-      "url": "https://github.com/OWNER/platform-gitops/tree/main/observability/runbooks"
+      "url": "https://github.com/chaudhryfarukh/platform-gitops/tree/main/observability/runbooks"
     }
   ],
   "templating": {

@@ -1,11 +1,11 @@
 # platform-gitops
 
-[![ci](https://github.com/OWNER/platform-gitops/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/platform-gitops/actions/workflows/ci.yml)
-[![terraform](https://github.com/OWNER/platform-gitops/actions/workflows/terraform.yml/badge.svg)](https://github.com/OWNER/platform-gitops/actions/workflows/terraform.yml)
-[![chart](https://github.com/OWNER/platform-gitops/actions/workflows/chart.yml/badge.svg)](https://github.com/OWNER/platform-gitops/actions/workflows/chart.yml)
+[![ci](https://github.com/chaudhryfarukh/platform-gitops/actions/workflows/ci.yml/badge.svg)](https://github.com/chaudhryfarukh/platform-gitops/actions/workflows/ci.yml)
+[![terraform](https://github.com/chaudhryfarukh/platform-gitops/actions/workflows/terraform.yml/badge.svg)](https://github.com/chaudhryfarukh/platform-gitops/actions/workflows/terraform.yml)
+[![chart](https://github.com/chaudhryfarukh/platform-gitops/actions/workflows/chart.yml/badge.svg)](https://github.com/chaudhryfarukh/platform-gitops/actions/workflows/chart.yml)
 
 Infrastructure, delivery and operations for
-[ledgerflow](https://github.com/OWNER/ledgerflow), a Go ledger API, on AWS:
+[ledgerflow](https://github.com/chaudhryfarukh/ledgerflow), a Go ledger API, on AWS:
 Terraform for the accounts, network, EKS and RDS; a Helm chart; Argo CD
 reconciling both clusters from this repository; Argo Rollouts canaries gated
 on Prometheus; SLO alerts with runbooks.
@@ -127,8 +127,8 @@ pre-created Secret; Rollouts, External Secrets and the ALB are EKS-only.
 
 The account IDs (`318745902163` staging, `604197385521` prod), ARNs, VPC IDs,
 RDS endpoints and the `ledgerflow.example.com` domain in this repository are
-illustrative values that are consistent with each other. `OWNER` stands for
-the GitHub organisation. Replace both before applying anything.
+illustrative values that are consistent with each other. Replace them before
+applying anything.
 
 ## Releasing
 

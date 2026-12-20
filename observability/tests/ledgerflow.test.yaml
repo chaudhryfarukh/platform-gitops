@@ -90,7 +90,7 @@ tests:
             exp_annotations:
               summary: ledgerflow is burning its 99.9% availability budget at 6x or more
               description: 3% of requests in ledgerflow are failing with 5xx.
-              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowAvailabilityBudgetBurnFast.md
+              runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowAvailabilityBudgetBurnFast.md
 
   - name: a slow 0.4% error rate opens a ticket, not a page
     interval: 1m
@@ -115,7 +115,7 @@ tests:
             exp_annotations:
               summary: ledgerflow will exhaust its availability budget before the 30-day window ends
               description: 0.4% of requests in ledgerflow are failing with 5xx.
-              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowAvailabilityBudgetBurnSlow.md
+              runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowAvailabilityBudgetBurnSlow.md
 
   - name: a brief error spike that has ended stops paging
     interval: 1m
@@ -137,7 +137,7 @@ tests:
             exp_annotations:
               summary: ledgerflow is burning its 99.9% availability budget at 6x or more
               description: 10% of requests in ledgerflow are failing with 5xx.
-              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowAvailabilityBudgetBurnFast.md
+              runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowAvailabilityBudgetBurnFast.md
       # The 1h window is still far over budget, but the 5m and 30m windows
       # are clean, so the page resolves instead of lingering for an hour.
       - eval_time: 60m
@@ -169,7 +169,7 @@ tests:
             exp_annotations:
               summary: ledgerflow is burning its latency budget (99% under 250 ms) at 6x or more
               description: 20% of requests in ledgerflow take longer than 250 ms.
-              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowLatencyBudgetBurnFast.md
+              runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowLatencyBudgetBurnFast.md
 
   - name: outbox lag opens a ticket while deliveries continue
     interval: 1m
@@ -197,7 +197,7 @@ tests:
             exp_annotations:
               summary: Webhook delivery is running behind
               description: The oldest undelivered outbox event in ledgerflow is 1m 30s old.
-              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxLagHigh.md
+              runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxLagHigh.md
       # Lag is past 30 minutes by now, but deliveries continue: no page.
       - eval_time: 50m
         alertname: LedgerflowOutboxStalled
@@ -228,7 +228,7 @@ tests:
             exp_annotations:
               summary: Webhook delivery has stopped
               description: 40 outbox events in ledgerflow are waiting and none has been delivered for 15 minutes.
-              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxStalled.md
+              runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxStalled.md
 
   - name: server errors on transfers page, declines do not
     interval: 1m
@@ -259,7 +259,7 @@ tests:
             exp_annotations:
               summary: Money-moving operations are failing with server errors
               description: 5% of money-moving operations in ledgerflow ended in status="error" over the last 10 minutes.
-              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowTransferErrors.md
+              runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowTransferErrors.md
 
   - name: abandoned webhook events open a ticket, including the first one
     interval: 1m
@@ -284,7 +284,7 @@ tests:
             exp_annotations:
               summary: Webhook events were abandoned after their last delivery attempt
               description: At least one outbox event in ledgerflow used up its delivery attempts in the last 15 minutes and will not be retried.
-              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxEventsAbandoned.md
+              runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxEventsAbandoned.md
       - eval_time: 30m
         alertname: LedgerflowOutboxEventsAbandoned
         exp_alerts: *abandoned
@@ -315,7 +315,7 @@ tests:
             exp_annotations:
               summary: A ledgerflow pod keeps restarting
               description: ledgerflow-7d9c8-abcde restarted 6 times in the last 30 minutes.
-              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowPodRestarting.md
+              runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowPodRestarting.md
 
   - name: no scrape target means the SLO alerts are blind
     interval: 1m
@@ -333,4 +333,4 @@ tests:
               severity: page
             exp_annotations:
               summary: Prometheus has no healthy ledgerflow target, so the SLO alerts cannot fire
-              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowMetricsAbsent.md
+              runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowMetricsAbsent.md

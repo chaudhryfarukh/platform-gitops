@@ -2,7 +2,7 @@
 # values-<environment>.yaml.
 
 environment: ""
-repoURL: https://github.com/OWNER/platform-gitops.git
+repoURL: https://github.com/chaudhryfarukh/platform-gitops.git
 targetRevision: main
 
 # Add-ons, keyed by Application name. Each one gets

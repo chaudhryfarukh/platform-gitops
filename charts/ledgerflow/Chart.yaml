@@ -6,9 +6,9 @@ version: 0.1.0
 appVersion: "0.1.0"
 # preStop sleep hooks and matchLabelKeys in topology spread need 1.30+.
 kubeVersion: ">=1.30.0-0"
-home: https://github.com/OWNER/platform-gitops
+home: https://github.com/chaudhryfarukh/platform-gitops
 sources:
-  - https://github.com/OWNER/ledgerflow
+  - https://github.com/chaudhryfarukh/ledgerflow
 maintainers:
   - name: platform
-    url: https://github.com/OWNER/platform-gitops
+    url: https://github.com/chaudhryfarukh/platform-gitops
