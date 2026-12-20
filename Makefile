@@ -11,7 +11,7 @@ CHART       := charts/ledgerflow
 CHART_VALUES := ci/default-values.yaml ci/rollout-values.yaml values-staging.yaml values-prod.yaml
 MANIFESTS   := build/manifests
 PYTHON      ?= python3
-KUSTOMIZE   ?= kustomize
+KUSTOMIZE   ?= kustomize build
 # platform-config gets its per-cluster values from the root app; reuse them
 # here (inside a loop over $$e) instead of keeping a second copy.
 PLATFORM_CONFIG_SET = --set environment=$$e \
@@ -83,7 +83,7 @@ manifests: ## Render all in-repo charts and kustomizations into build/manifests
 	done
 	@for f in gitops/bootstrap/*.yaml; do cp $$f $(MANIFESTS)/bootstrap-$$(basename $$f); done
 	@cp local/postgres.yaml $(MANIFESTS)/local-postgres.yaml
-	@$(KUSTOMIZE) build observability > $(MANIFESTS)/observability.yaml
+	@$(KUSTOMIZE) observability > $(MANIFESTS)/observability.yaml
 	@ls $(MANIFESTS)
 
 kubeconform: ## Validate build/manifests against Kubernetes and CRD schemas

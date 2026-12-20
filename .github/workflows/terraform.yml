@@ -62,7 +62,12 @@ jobs:
 
   plan:
     name: plan (${{ matrix.environment }})
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    # AWS jobs stay off until the bootstrap roles exist and the repository
+    # variable TERRAFORM_AWS_ENABLED is set to "true".
+    if: >-
+      vars.TERRAFORM_AWS_ENABLED == 'true' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     needs: static
     runs-on: ubuntu-24.04
     permissions:
@@ -162,7 +167,7 @@ jobs:
             }
 
   apply-staging:
-    if: github.event_name == 'push'
+    if: vars.TERRAFORM_AWS_ENABLED == 'true' && github.event_name == 'push'
     needs: static
     uses: ./.github/workflows/terraform-apply.yml
     permissions:
