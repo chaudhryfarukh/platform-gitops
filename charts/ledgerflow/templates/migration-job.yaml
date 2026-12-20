@@ -1,0 +1,72 @@
+{{- if .Values.migrations.enabled }}
+# Migrations run once per release as a hook, not as an initContainer: an
+# initContainer would run them in every pod, on every reschedule and HPA
+# scale-out, all racing for the same lock. See docs/adr/0004-migrations.md.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  # Fixed name: both hook delete policies remove the previous run first, and
+  # the last run stays around for `kubectl logs` until the next release.
+  name: {{ include "ledgerflow.fullname" . }}-migrate
+  labels:
+    {{- include "ledgerflow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrate
+  annotations:
+    # Plain Helm (local kind cluster).
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation
+    # Argo CD ignores the Helm hook annotations when its own are present. Sync
+    # hook in wave -1 runs after the ExternalSecret (-2) is healthy and before
+    # the workload (0) changes; a failed migration fails the sync and the
+    # running version keeps serving.
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  backoffLimit: {{ .Values.migrations.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migrations.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "ledgerflow.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: Never
+      # The namespace default account, not the chart's: with plain Helm a
+      # pre-install hook runs before the chart's ServiceAccount exists.
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: migrate
+          image: {{ include "ledgerflow.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["migrate"]
+          env:
+            {{- include "ledgerflow.env" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- include "ledgerflow.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+{{- end }}
