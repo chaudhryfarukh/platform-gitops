@@ -11,7 +11,8 @@ difference is entirely in values.
 | Secrets | `existingSecret` | `ExternalSecret` from Secrets Manager via a namespace-scoped `SecretStore` and IRSA |
 | Migrations | Helm `pre-install,pre-upgrade` hook Job | Argo CD `Sync` hook Job in wave -1 |
 | Traffic | ClusterIP | internal ALB, weighted target groups during canaries |
-| Scaling | fixed replicas | HPA on CPU, fast up, slow down |
+| Scaling | fixed replicas | HPA on CPU, fast up, slow down; VPA recommendations only |
+| Scheduling | cluster default priority | `business-critical` PriorityClass |
 | Isolation | none | default-deny NetworkPolicy plus DNS, database subnets, Prometheus, HTTPS egress |
 
 `values.schema.json` rejects unknown keys, insecure security contexts
@@ -65,3 +66,16 @@ absent from both; they come from `gitops/envs/<env>/ledgerflow.yaml`.
 helm lint charts/ledgerflow -f charts/ledgerflow/values-prod.yaml
 helm template ledgerflow charts/ledgerflow -n ledgerflow -f charts/ledgerflow/values-prod.yaml
 ```
+
+## Testing
+
+- `ci/default-values.yaml` is what `ct install` puts on a kind cluster in CI:
+  ledgerflow built from source at a pinned commit, PostgreSQL from
+  `local/postgres.yaml`, the migration hook, then `helm test`
+  (`templates/tests/readyz.yaml`), which asks `/readyz` through the Service.
+- `render/rollout-values.yaml` turns on everything that needs CRDs or AWS
+  (Rollout, ExternalSecret, ServiceMonitor, Ingress, VPA). It is linted,
+  rendered, validated with kubeconform and checked against the admission
+  policies, but not installed: it lives outside `ci/` so `ct install` skips it.
+- Argo CD does not run Helm test hooks, so the test Pod never appears in the
+  EKS clusters.

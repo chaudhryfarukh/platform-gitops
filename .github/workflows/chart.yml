@@ -80,11 +80,77 @@ jobs:
 
       - uses: helm/chart-testing-action@720270857a28afd41e2426521a7801db09e9b510 # v2.9.0
 
-      # `ct install` is deliberately absent: it would need a published
-      # ledgerflow image and the Rollouts, ESO and Prometheus Operator CRDs.
-      # Rendering plus kubeconform above covers the schema side.
       - name: ct lint
         run: ct lint --config ct.yaml --target-branch "${{ github.event.repository.default_branch }}"
+
+  chart-install:
+    name: chart-testing install (kind)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # ledgerflow is built from source at a pinned commit rather than pulled
+      # from GHCR, so this job does not depend on a published image.
+      LEDGERFLOW_REF: b911abf5ebd557cf574636f46aa8d330d8ffaae5
+      KIND_VERSION: v0.33.0
+      # Built for kind v0.33.0; the minor matches the EKS clusters.
+      KIND_NODE_IMAGE: kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0
+      NAMESPACE: ledgerflow-ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: chaudhryfarukh/ledgerflow
+          ref: ${{ env.LEDGERFLOW_REF }}
+          path: build/ledgerflow-src
+          persist-credentials: false
+
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      - uses: helm/chart-testing-action@720270857a28afd41e2426521a7801db09e9b510 # v2.9.0
+
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: ${{ env.KIND_VERSION }}
+          node_image: ${{ env.KIND_NODE_IMAGE }}
+          cluster_name: chart-testing
+
+      - name: Build ledgerflow and load it into kind
+        run: |
+          docker build -t ledgerflow:ci build/ledgerflow-src
+          kind load docker-image ledgerflow:ci --name chart-testing
+
+      - name: PostgreSQL and the Secret ci/default-values.yaml names
+        run: |
+          # kind nodes have no zone label, and the chart's zone spread is
+          # DoNotSchedule: without one, every pod would stay Pending.
+          kubectl label nodes --all topology.kubernetes.io/zone=kind
+          kubectl create namespace "$NAMESPACE"
+          pw=$(openssl rand -hex 16)
+          kubectl -n "$NAMESPACE" create secret generic postgres-local --from-literal=password="$pw"
+          kubectl -n "$NAMESPACE" create secret generic ledgerflow-ci \
+            --from-literal=DATABASE_URL="postgres://ledgerflow:${pw}@postgres:5432/ledgerflow?sslmode=disable"
+          kubectl -n "$NAMESPACE" apply -f local/postgres.yaml
+          kubectl -n "$NAMESPACE" rollout status deployment/postgres --timeout=180s
+
+      # Installs with every file in charts/ledgerflow/ci, waits for the
+      # migration hook and ready pods, runs helm test, then uninstalls.
+      - name: ct install
+        run: >-
+          ct install --config ct.yaml --charts charts/ledgerflow
+          --namespace "$NAMESPACE"
+          --helm-extra-set-args "--set=image.repository=ledgerflow --set=image.tag=ci --set=image.pullPolicy=Never"
+
+      - name: Cluster state after a failure
+        if: failure()
+        run: |
+          kubectl -n "$NAMESPACE" get all,events --sort-by=.lastTimestamp || true
+          kubectl -n "$NAMESPACE" logs -l app.kubernetes.io/name=ledgerflow --all-containers --tail=200 || true
+          kubectl -n "$NAMESPACE" logs deployment/postgres --tail=50 || true
 
   addons:
     name: render add-ons (${{ matrix.environment }})

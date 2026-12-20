@@ -1,2 +1,4 @@
-# chart-testing: plain Deployment with a pre-created Secret.
+# chart-testing, installed on kind by the chart workflow: plain Deployment,
+# a Secret and PostgreSQL (local/postgres.yaml) created before the install,
+# image built from ledgerflow and passed with --set.
 existingSecret: ledgerflow-ci

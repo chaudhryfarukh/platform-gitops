@@ -1,5 +1,7 @@
-# chart-testing: everything that needs CRDs or AWS, with IDs shaped like the
-# staging account's.
+# Everything that needs CRDs or AWS, with IDs shaped like the staging
+# account's. Linted, rendered and checked against kubeconform and the
+# admission policies, but never installed: outside ci/ so that `ct install`
+# on kind does not try.
 config:
   webhookUrl: https://events.ci.ledgerflow.example.com/v1/webhooks
 externalSecrets:

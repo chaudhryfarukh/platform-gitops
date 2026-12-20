@@ -211,9 +211,9 @@ thresholds. Rollback is reverting the PR. Details:
 - Image signature verification depends on GHCR and the public Sigstore
   instance being reachable from the cluster. While they are not, deploys of
   new ledgerflow digests are rejected; running pods are unaffected.
-- `ct install` is not run in CI: it needs a published image and the Rollouts,
-  ESO and Prometheus Operator CRDs. Rendering plus kubeconform covers schemas,
-  not runtime behaviour.
+- `ct install` on kind covers the plain Deployment path only. The Rollout,
+  ExternalSecret, ServiceMonitor and VPA paths need CRDs and AWS; CI renders
+  them and checks schemas and admission policies, not runtime behaviour.
 - The latency SLO counts requests under 250 ms using the histogram's
   `0.25` bucket, so ledgerflow must keep that bucket boundary.
 - The NetworkPolicy allows ingress from the whole VPC CIDR because ALB target
