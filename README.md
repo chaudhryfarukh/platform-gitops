@@ -1,0 +1,211 @@
+# platform-gitops
+
+[![ci](https://github.com/OWNER/platform-gitops/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/platform-gitops/actions/workflows/ci.yml)
+[![terraform](https://github.com/OWNER/platform-gitops/actions/workflows/terraform.yml/badge.svg)](https://github.com/OWNER/platform-gitops/actions/workflows/terraform.yml)
+[![chart](https://github.com/OWNER/platform-gitops/actions/workflows/chart.yml/badge.svg)](https://github.com/OWNER/platform-gitops/actions/workflows/chart.yml)
+
+Infrastructure, delivery and operations for
+[ledgerflow](https://github.com/OWNER/ledgerflow), a Go ledger API, on AWS:
+Terraform for the accounts, network, EKS and RDS; a Helm chart; Argo CD
+reconciling both clusters from this repository; Argo Rollouts canaries gated
+on Prometheus; SLO alerts with runbooks.
+
+## Why this exists
+
+ledgerflow's own repository answers "does the code work". This one answers
+the questions that come after: how a release reaches production without
+anyone holding cluster credentials, how a bad release is stopped by its own
+metrics, where the database password lives and how it rotates, what pages
+someone at 3 a.m. and what they do next, and what all of it costs. Every
+piece is checked in CI without an AWS account, so the repository can be
+reviewed and changed with the same confidence as application code.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph gh["GitHub"]
+    repo["platform-gitops"]
+    actions["Actions: plan, lint, build, sign"]
+  end
+  ghcr["GHCR"]
+
+  subgraph acct["AWS account per environment, me-central-1"]
+    subgraph vpc["VPC across 3 AZs"]
+      alb["Internal ALB"]
+      subgraph eks["EKS"]
+        argo["Argo CD"]
+        app["ledgerflow Rollout"]
+        mig["migrate Job"]
+        eso["External Secrets"]
+        prom["Prometheus and Alertmanager"]
+      end
+      rds[("RDS PostgreSQL")]
+    end
+    sm["Secrets Manager"]
+  end
+
+  actions -->|OIDC: plan and apply| acct
+  actions -->|signed image| ghcr
+  argo -->|pull| repo
+  argo -->|sync| app
+  argo -->|sync hook| mig
+  eks -->|pull| ghcr
+  alb --> app
+  app --> rds
+  mig --> rds
+  eso -->|IRSA| sm
+  prom -->|scrape /metrics| app
+```
+
+Staging and prod are separate AWS accounts with the same layout. The full
+picture, including subnets, IAM roles and failure modes, is in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| [`terraform/modules`](terraform/modules) | `vpc`, `eks`, `rds-postgres`, `irsa`, `secrets`, each with a README |
+| [`terraform/environments`](terraform/environments) | `staging` and `prod` roots, S3 state with native locking |
+| [`terraform/bootstrap`](terraform/bootstrap) | state bucket and GitHub OIDC roles, run once per account |
+| [`charts/ledgerflow`](charts/ledgerflow) | the service chart: Deployment or Rollout, ExternalSecret, migration Job, PDB, HPA, NetworkPolicy, ServiceMonitor |
+| [`gitops`](gitops) | Argo CD app of apps, pinned add-on versions and values, image tag per environment |
+| [`observability`](observability) | PrometheusRule with burn-rate alerts, promtool tests, Grafana dashboard, runbooks |
+| [`.github/workflows`](.github/workflows) | infra CI with plan comments, chart CI, reusable build-and-sign, promotion |
+| [`local`](local) | kind cluster, throwaway PostgreSQL, values for a laptop |
+| [`docs`](docs) | architecture and decision records |
+
+## Quickstart
+
+### Run the checks
+
+Everything CI runs, except `terraform plan`, runs locally with no cloud
+credentials:
+
+```sh
+make verify
+```
+
+That needs Terraform 1.10 or newer, tflint, terraform-docs, checkov, Helm 3,
+kubeconform, kustomize, promtool, Python 3 with PyYAML, yamllint and
+actionlint on the `PATH`, plus network access to the Terraform registry and
+GitHub for providers and CRD schemas. `make help` lists the individual
+targets; `make terraform`, `make chart` and `make rules-test` run one area
+each.
+
+### Run ledgerflow on kind
+
+With Docker, kind, kubectl and Helm installed and the ledgerflow repository
+checked out next to this one:
+
+```sh
+make kind-up
+kubectl -n ledgerflow port-forward svc/ledgerflow 8080:80 &
+curl -s localhost:8080/readyz
+make kind-down
+```
+
+`kind-up` creates a single-node cluster, builds the ledgerflow image from
+`../ledgerflow` (override with `LEDGERFLOW_SRC=`) and loads it, starts a
+PostgreSQL 16 pod with a generated password, and installs the chart with
+`local/values-kind.yaml`. The migration Job runs as a Helm pre-install hook
+before the API starts. Locally the chart runs as a plain Deployment with a
+pre-created Secret; Rollouts, External Secrets and the ALB are EKS-only.
+
+### Stand up an environment
+
+1. Enable `me-central-1` in both accounts and run
+   [`terraform/bootstrap`](terraform/bootstrap) once per account.
+2. Create the `staging` and `prod` GitHub environments with required
+   reviewers. Merging to `main` then plans and applies through
+   `.github/workflows/terraform.yml`.
+3. Copy the `terraform output` values into `gitops/root/values-<env>.yaml`
+   and `charts/ledgerflow/values-<env>.yaml`, set the webhook secret in
+   Secrets Manager, and bootstrap Argo CD as described in
+   [gitops/README.md](gitops/README.md).
+
+The account IDs (`318745902163` staging, `604197385521` prod), ARNs, VPC IDs,
+RDS endpoints and the `ledgerflow.example.com` domain in this repository are
+illustrative values that are consistent with each other. `OWNER` stands for
+the GitHub organisation. Replace both before applying anything.
+
+## Releasing
+
+A tag in ledgerflow builds a multi-arch image, attaches an SPDX SBOM, signs
+it with cosign (keyless, through this repository's reusable workflow) and
+opens a PR here that sets the tag and digest for staging. Merging deploys:
+Argo CD runs the migration Job, then a canary at 25% and 50% with analysis
+on 5xx ratio and p95 latency. The Promote workflow copies the same digest to
+prod in a second PR, where the canary goes 5%, 20%, 50% with tighter
+thresholds. Rollback is reverting the PR. Details:
+[gitops/README.md](gitops/README.md#releasing-and-promoting-ledgerflow).
+
+## Design notes
+
+- **EKS rather than ECS.** For one service ECS would be cheaper and simpler;
+  EKS is here for metric-gated canaries, GitOps and a local equivalent.
+  [ADR 0001](docs/adr/0001-eks-over-ecs.md)
+- **One Argo CD per cluster.** No cluster holds credentials for another, at
+  the cost of two UIs. [ADR 0002](docs/adr/0002-argo-cd.md)
+- **Secrets stay in Secrets Manager.** Terraform creates empty secrets; RDS
+  generates and rotates the database password; ESO renders `DATABASE_URL`
+  through a namespaced store with its own IRSA role. The rotation window is a
+  known gap. [ADR 0003](docs/adr/0003-secrets.md)
+- **Migrations as one Job per release, not an initContainer.** It runs once,
+  before the canary, and a failure stops the sync rather than crash-looping
+  pods. Migrations must be backward compatible (expand, release, contract).
+  [ADR 0004](docs/adr/0004-migrations.md)
+- **Canary traffic split at the ALB.** Weighted target groups make a 5% step
+  mean 5% of requests regardless of replica counts. The analysis filters on
+  the canary's pod-template hash, so stable pods cannot mask a bad canary.
+- **Analysis with no data pauses.** A canary that received no traffic is
+  inconclusive, not healthy.
+- **Burn-rate alerts over threshold alerts.** Pages track how fast the error
+  budget is being spent across a long and a short window, so a brief spike
+  that has ended stops paging. Covered by promtool unit tests.
+- **Add-on versions are pinned and rendered in CI.** The `addons` job renders
+  every upstream chart with this repository's values and validates the output,
+  so a values typo fails a PR rather than a sync.
+- **Cost.** Rough monthly estimate and the trade-offs it drove (NAT per AZ,
+  no interface endpoints, Spot in staging only):
+  [ADR 0005](docs/adr/0005-cost.md). Region choice and the recovery option
+  in `eu-west-2`: [ADR 0006](docs/adr/0006-region.md).
+
+## Known limitations
+
+- `terraform plan` and `apply` need the two AWS accounts; CI covers them, but
+  local checks stop at `validate`, tflint and checkov.
+- ledgerflow connects to PostgreSQL as the RDS master user, and with
+  `sslmode=require`, which encrypts but does not verify the server
+  certificate.
+- After RDS rotates the master password, new connections fail for up to the
+  ESO refresh interval (five minutes) plus a pod restart.
+- There is no node autoscaler. The HPA can only scale into existing node
+  capacity; the node groups are sized by hand.
+- Image signatures are produced and verified in CI but not enforced at
+  admission; the cluster will run an unsigned image if one is referenced.
+- `ct install` is not run in CI: it needs a published image and the Rollouts,
+  ESO and Prometheus Operator CRDs. Rendering plus kubeconform covers schemas,
+  not runtime behaviour.
+- The latency SLO counts requests under 250 ms using the histogram's
+  `0.25` bucket, so ledgerflow must keep that bucket boundary.
+- The NetworkPolicy allows ingress from the whole VPC CIDR because ALB target
+  IPs come from the private subnets; it does not narrow to the ALB itself.
+- No cross-region recovery. A regional outage means a manual restore
+  elsewhere.
+
+## Roadmap
+
+- Karpenter for node provisioning and Spot diversification.
+- Enforce cosign signatures at admission (Kyverno or the Sigstore policy
+  controller), with the signer identity from the reusable workflow.
+- A least-privilege database role for the application, using IAM
+  authentication, and `sslmode=verify-full` with the RDS CA bundle.
+- Renovate for chart and image versions alongside Dependabot for actions.
+- SSO for Argo CD and Grafana through the organisation's identity provider.
+- RDS backup replication to `eu-west-2`, once data residency allows it.
+
+## License
+
+[MIT](LICENSE)
