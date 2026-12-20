@@ -1,0 +1,50 @@
+{{- if and .Values.rollout.enabled .Values.rollout.analysis.enabled }}
+{{- $a := .Values.rollout.analysis }}
+{{- /*
+Queries only look at pods of the canary ReplicaSet, identified by the
+rollouts-pod-template-hash label the ServiceMonitor copies onto every series.
+"{{args.canary-hash}}" is an Argo Rollouts placeholder, so it is printed
+literally rather than evaluated by Helm.
+*/}}
+{{- $canary := printf "namespace=%q,rollouts_pod_template_hash=\"{{args.canary-hash}}\"" .Release.Namespace }}
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ include "ledgerflow.fullname" . }}-canary
+  labels:
+    {{- include "ledgerflow.labels" . | nindent 4 }}
+spec:
+  args:
+    - name: canary-hash
+  metrics:
+    # An empty result means no canary traffic yet. Neither condition matches,
+    # the measurement is inconclusive and the rollout pauses for a human
+    # instead of promoting a canary nobody has exercised.
+    - name: error-rate
+      interval: {{ $a.interval }}
+      failureLimit: {{ $a.failureLimit }}
+      successCondition: len(result) > 0 && !isNaN(result[0]) && result[0] <= {{ $a.maxErrorRate }}
+      failureCondition: len(result) > 0 && !isNaN(result[0]) && result[0] > {{ $a.maxErrorRate }}
+      provider:
+        prometheus:
+          address: {{ $a.prometheusAddress }}
+          query: |
+            (
+              sum(rate(http_request_duration_seconds_count{ {{- $canary }},status=~"5.."}[2m]))
+              or vector(0)
+            )
+            /
+            sum(rate(http_request_duration_seconds_count{ {{- $canary }}}[2m]))
+    - name: p95-latency
+      interval: {{ $a.interval }}
+      failureLimit: {{ $a.failureLimit }}
+      successCondition: len(result) > 0 && !isNaN(result[0]) && result[0] <= {{ $a.maxP95LatencySeconds }}
+      failureCondition: len(result) > 0 && !isNaN(result[0]) && result[0] > {{ $a.maxP95LatencySeconds }}
+      provider:
+        prometheus:
+          address: {{ $a.prometheusAddress }}
+          query: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{ {{- $canary }}}[2m]))
+            )
+{{- end }}

@@ -1,0 +1,24 @@
+# chart-testing: everything that needs CRDs or AWS, with placeholder IDs.
+externalSecrets:
+  enabled: true
+  roleArn: arn:aws:iam::111111111111:role/ci
+  database:
+    secretArn: arn:aws:secretsmanager:us-east-1:111111111111:secret:rds!db-ci-AbCdEf
+    host: db.example.internal
+  webhook:
+    secretName: ledgerflow/ci/webhook
+reloader:
+  enabled: true
+autoscaling:
+  enabled: true
+ingress:
+  enabled: true
+  host: ledgerflow.ci.example.com
+networkPolicy:
+  enabled: true
+  ingressCIDRs: ["10.0.0.0/16"]
+  databaseCIDRs: ["10.0.144.0/24"]
+serviceMonitor:
+  enabled: true
+rollout:
+  enabled: true
