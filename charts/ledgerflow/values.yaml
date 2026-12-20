@@ -1,0 +1,164 @@
+# Defaults are safe for any cluster: no AWS integrations, no CRDs required.
+# Environment files (values-staging.yaml, values-prod.yaml) turn those on.
+
+image:
+  repository: ghcr.io/OWNER/ledgerflow
+  # Defaults to the chart appVersion.
+  tag: ""
+  # sha256:... When set the image is pulled by digest; the tag stays only for
+  # humans reading `kubectl get pods -o yaml`.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# Ignored when autoscaling is enabled.
+replicaCount: 2
+
+config:
+  logLevel: info
+  webhookUrl: ""
+
+# Where DATABASE_URL and WEBHOOK_SECRET come from: either a Secret that
+# already exists (local clusters, CI) or an ExternalSecret (below).
+existingSecret: ""
+
+externalSecrets:
+  # Relies on Argo CD sync waves to create the Secret before the migration
+  # hook runs; with plain `helm install` use existingSecret instead.
+  enabled: false
+  # Five minutes, not an hour: RDS rotates the master password in place, and
+  # new connections fail until pods have the new value (see docs/adr/0003).
+  refreshInterval: 5m
+  region: us-east-1
+  # IRSA role (terraform output irsa_role_arns.ledgerflow_secrets).
+  roleArn: ""
+  database:
+    # RDS-managed secret ARN (terraform output database_master_secret_arn).
+    secretArn: ""
+    host: ""
+    port: 5432
+    name: ledgerflow
+    sslMode: require
+  webhook:
+    # Secrets Manager name of a JSON secret with a "secret" key.
+    secretName: ""
+
+# Restart pods when the Secret changes (needs Stakater Reloader in the cluster).
+reloader:
+  enabled: false
+
+migrations:
+  enabled: true
+  # One attempt: a half-applied migration that retries automatically is worse
+  # than a failed sync somebody looks at.
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+
+service:
+  port: 80
+
+ingress:
+  enabled: false
+  className: alb
+  host: ""
+  annotations: {}
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  # No CPU limit: throttling inside a CFS period shows up directly as tail
+  # latency. Requests already guarantee the share; the memory limit protects
+  # the node.
+  limits:
+    memory: 512Mi
+
+probes:
+  startup:
+    failureThreshold: 30
+    periodSeconds: 2
+  liveness:
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
+  readiness:
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 2
+
+# Time for endpoint removal to reach kube-proxy and the ALB target group
+# before the process gets SIGTERM.
+preStopSleepSeconds: 10
+terminationGracePeriodSeconds: 40
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  privileged: false
+  capabilities:
+    drop: ["ALL"]
+
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+topologySpread:
+  enabled: true
+
+networkPolicy:
+  enabled: false
+  # Sources allowed to reach the HTTP port besides Prometheus. With an ALB in
+  # IP mode the load balancer ENIs live in the VPC, so this is the VPC CIDR.
+  ingressCIDRs: []
+  # Namespace Prometheus runs in.
+  monitoringNamespace: monitoring
+  # Database subnets (terraform output database_subnet_cidrs).
+  databaseCIDRs: []
+  # Webhook delivery goes to the internet on 443; private ranges and the
+  # metadata service are excluded so a bad WEBHOOK_URL cannot reach inside.
+  webhookEgress: true
+
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  labels: {}
+
+rollout:
+  # Use an Argo Rollouts canary instead of a Deployment.
+  enabled: false
+  steps:
+    - setWeight: 10
+    - pause: {duration: 5m}
+    - setWeight: 25
+    - pause: {duration: 5m}
+    - setWeight: 50
+    - pause: {duration: 10m}
+  analysis:
+    enabled: true
+    prometheusAddress: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+    interval: 1m
+    # Consecutive failed measurements before the canary is aborted.
+    failureLimit: 2
+    maxErrorRate: 0.01
+    maxP95LatencySeconds: 0.3
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

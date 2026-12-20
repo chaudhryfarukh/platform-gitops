@@ -1,0 +1,58 @@
+apiVersion: {{ include "ledgerflow.workloadAPIVersion" . }}
+kind: {{ include "ledgerflow.workloadKind" . }}
+metadata:
+  name: {{ include "ledgerflow.fullname" . }}
+  labels:
+    {{- include "ledgerflow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+  {{- if .Values.reloader.enabled }}
+  annotations:
+    # Env vars are read once at start, so a rotated database password only
+    # reaches the pods through a restart. "restart" makes Argo Rollouts
+    # recycle pods in place instead of starting a canary for an unchanged image.
+    secret.reloader.stakater.com/reload: {{ include "ledgerflow.secretName" . }}
+    reloader.stakater.com/rollout-strategy: restart
+  {{- end }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "ledgerflow.serverSelectorLabels" . | nindent 6 }}
+  template:
+    {{- include "ledgerflow.podTemplate" . | nindent 4 }}
+  {{- if .Values.rollout.enabled }}
+  strategy:
+    canary:
+      canaryService: {{ include "ledgerflow.fullname" . }}-canary
+      stableService: {{ include "ledgerflow.fullname" . }}-stable
+      {{- if .Values.ingress.enabled }}
+      trafficRouting:
+        alb:
+          ingress: {{ include "ledgerflow.fullname" . }}
+          rootService: {{ include "ledgerflow.fullname" . }}
+          servicePort: {{ .Values.service.port }}
+      {{- end }}
+      {{- if .Values.rollout.analysis.enabled }}
+      # Background analysis from the first pause onwards; any failed check
+      # aborts the rollout and shifts all traffic back to stable.
+      analysis:
+        templates:
+          - templateName: {{ include "ledgerflow.fullname" . }}-canary
+        startingStep: 1
+        args:
+          - name: canary-hash
+            valueFrom:
+              podTemplateHashValue: Latest
+      {{- end }}
+      steps:
+        {{- toYaml .Values.rollout.steps | nindent 8 }}
+  {{- else }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 0
+  {{- end }}

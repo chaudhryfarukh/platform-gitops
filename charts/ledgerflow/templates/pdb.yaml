@@ -1,0 +1,16 @@
+{{- if .Values.podDisruptionBudget.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "ledgerflow.fullname" . }}
+  labels:
+    {{- include "ledgerflow.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  # Crash-looping pods are not serving anyway; letting drains evict them keeps
+  # node upgrades from stalling on a broken release.
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      {{- include "ledgerflow.serverSelectorLabels" . | nindent 6 }}
+{{- end }}

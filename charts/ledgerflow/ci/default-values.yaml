@@ -1,0 +1,2 @@
+# chart-testing: plain Deployment with a pre-created Secret.
+existingSecret: ledgerflow-ci

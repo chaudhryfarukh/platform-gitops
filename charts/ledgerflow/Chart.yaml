@@ -1,0 +1,14 @@
+apiVersion: v2
+name: ledgerflow
+description: Deploys the ledgerflow payments ledger API with its migrations, secrets and progressive delivery.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+# preStop sleep hooks and matchLabelKeys in topology spread need 1.30+.
+kubeVersion: ">=1.30.0-0"
+home: https://github.com/OWNER/platform-gitops
+sources:
+  - https://github.com/OWNER/ledgerflow
+maintainers:
+  - name: platform
+    url: https://github.com/OWNER/platform-gitops
