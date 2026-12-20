@@ -23,6 +23,42 @@ config:
   # to its log, and neither WEBHOOK_URL nor WEBHOOK_SECRET is set. When set,
   # the Secret below must hold WEBHOOK_SECRET as well.
   webhookUrl: ""
+  # How /v1 callers are identified (ledgerflow 0.2 and later; 0.1 ignores it).
+  #   apikey   every request needs "Authorization: Bearer <key>"; keys are
+  #            minted with `ledgerflow apikey create`, see
+  #            docs/runbooks/api-keys.md.
+  #   gateway  no keys; X-Actor names the caller. Only safe when nothing but
+  #            a gateway that authenticates callers and overwrites X-Actor
+  #            can reach the pods.
+  # /healthz, /readyz and /metrics need no key either way, so probes and the
+  # ServiceMonitor are unaffected.
+  authMode: apikey
+  # Token bucket per API key on /v1; rps 0 turns it off. Buckets live in each
+  # replica's memory, so a key can really send rps times the number of ready
+  # replicas, a number the HPA changes. It keeps one runaway client from
+  # taking the database's connections; it is not a quota.
+  rateLimit:
+    rps: 0
+    # Requests a key may send at once. 0 keeps ledgerflow's default, one
+    # second's worth.
+    burst: 0
+  # Settlement accounts per currency, 1 to 256. Changing it only moves where
+  # new deposits and withdrawals land; no balances move.
+  settlementShards: 16
+  # Overrides of ledgerflow's built-in risk limits, as the JSON document
+  # ledgerflow reads from RISK_LIMITS_FILE (see deploy/risk-limits.example.json
+  # in its repository). A string rather than YAML because Helm drops keys set
+  # to null, and null is how the file disables a currency. ledgerflow
+  # validates it at start, so a bad document fails the canary's first pod.
+  # Pods restart when it changes. Empty: built-in limits.
+  riskLimitsJson: ""
+  # OpenTelemetry traces over OTLP/HTTP with protobuf (ledgerflow has no gRPC
+  # exporter). Off while endpoint is empty. With networkPolicy enabled, open
+  # the collector's port in networkPolicy.extraEgress.
+  tracing:
+    endpoint: ""
+    # Other standard OTEL_* variables, e.g. OTEL_TRACES_SAMPLER.
+    env: {}
 
 # Where DATABASE_URL and WEBHOOK_SECRET come from: either a Secret that
 # already exists (local clusters, CI) or an ExternalSecret (below). Pool
@@ -163,6 +199,8 @@ networkPolicy:
   # Webhook delivery goes to the internet on 443; private ranges and the
   # metadata service are excluded so a bad WEBHOOK_URL cannot reach inside.
   webhookEgress: true
+  # Further egress rules (NetworkPolicyEgressRule), e.g. to a trace collector.
+  extraEgress: []
 
 serviceMonitor:
   enabled: false

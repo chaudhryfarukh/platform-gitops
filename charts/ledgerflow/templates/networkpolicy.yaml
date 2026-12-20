@@ -63,4 +63,7 @@ spec:
         - port: 443
           protocol: TCP
     {{- end }}
+    {{- with $np.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
 {{- end }}

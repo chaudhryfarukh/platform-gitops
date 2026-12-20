@@ -65,6 +65,65 @@
           "type": "string",
           "pattern": "^(https://[^/?#\\s]+([/?#]\\S*)?)?$",
           "description": "Outbound webhook target, an absolute https URL. ledgerflow also accepts http, but the NetworkPolicy only opens 443 and events carry payment data. Empty: events go to the log and WEBHOOK_URL/WEBHOOK_SECRET are not set."
+        },
+        "authMode": {
+          "enum": [
+            "apikey",
+            "gateway"
+          ],
+          "description": "apikey: /v1 needs Authorization: Bearer <key>. gateway: no keys, X-Actor is trusted; only behind an authenticating gateway."
+        },
+        "rateLimit": {
+          "type": "object",
+          "properties": {
+            "rps": {
+              "type": "number",
+              "minimum": 0
+            },
+            "burst": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "settlementShards": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "riskLimitsJson": {
+          "type": "string",
+          "description": "JSON document for RISK_LIMITS_FILE; empty for ledgerflow's built-in limits."
+        },
+        "tracing": {
+          "type": "object",
+          "properties": {
+            "endpoint": {
+              "type": "string",
+              "pattern": "^(https?://\\S+)?$"
+            },
+            "env": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^OTEL_[A-Z0-9_]+$"
+              },
+              "properties": {
+                "OTEL_EXPORTER_OTLP_ENDPOINT": false,
+                "OTEL_EXPORTER_OTLP_PROTOCOL": {
+                  "const": "http/protobuf"
+                },
+                "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL": {
+                  "const": "http/protobuf"
+                }
+              },
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Standard OTEL_* variables. The endpoint goes in tracing.endpoint; ledgerflow only speaks http/protobuf."
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
@@ -459,6 +518,12 @@
         },
         "webhookEgress": {
           "type": "boolean"
+        },
+        "extraEgress": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
         }
       },
       "additionalProperties": false

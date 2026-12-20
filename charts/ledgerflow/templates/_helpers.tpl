@@ -93,9 +93,15 @@ metadata:
     {{- with .Values.podLabels }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
-  {{- with .Values.podAnnotations }}
+  {{- if or .Values.podAnnotations .Values.config.riskLimitsJson }}
   annotations:
+    {{- with .Values.config.riskLimitsJson }}
+    # ledgerflow reads the file once at start; a new hash rolls the pods.
+    checksum/risk-limits: {{ sha256sum . }}
+    {{- end }}
+    {{- with .Values.podAnnotations }}
     {{- toYaml . | nindent 4 }}
+    {{- end }}
   {{- end }}
 spec:
   serviceAccountName: {{ include "ledgerflow.fullname" . }}
@@ -158,6 +164,32 @@ spec:
         {{- include "ledgerflow.env" . | nindent 8 }}
         - name: PORT
           value: "8080"
+        - name: AUTH_MODE
+          value: {{ .Values.config.authMode | quote }}
+        - name: SETTLEMENT_SHARDS
+          value: {{ .Values.config.settlementShards | quote }}
+        {{- with .Values.config.rateLimit }}
+        {{- if gt (float64 .rps) 0.0 }}
+        - name: RATE_LIMIT_RPS
+          value: {{ .rps | quote }}
+        {{- if gt (int .burst) 0 }}
+        - name: RATE_LIMIT_BURST
+          value: {{ .burst | quote }}
+        {{- end }}
+        {{- end }}
+        {{- end }}
+        {{- if .Values.config.riskLimitsJson }}
+        - name: RISK_LIMITS_FILE
+          value: /etc/ledgerflow/risk-limits.json
+        {{- end }}
+        {{- with .Values.config.tracing.endpoint }}
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: {{ . | quote }}
+        {{- end }}
+        {{- range $name, $value := .Values.config.tracing.env }}
+        - name: {{ $name }}
+          value: {{ $value | quote }}
+        {{- end }}
         {{- /*
         Both or neither: ledgerflow refuses to start with WEBHOOK_URL and no
         WEBHOOK_SECRET, so the secret is only referenced when a URL is set, and
@@ -203,8 +235,18 @@ spec:
       volumeMounts:
         - name: tmp
           mountPath: /tmp
+        {{- if .Values.config.riskLimitsJson }}
+        - name: config
+          mountPath: /etc/ledgerflow
+          readOnly: true
+        {{- end }}
   volumes:
     - name: tmp
       emptyDir:
         sizeLimit: 64Mi
+    {{- if .Values.config.riskLimitsJson }}
+    - name: config
+      configMap:
+        name: {{ include "ledgerflow.fullname" . }}-config
+    {{- end }}
 {{- end }}

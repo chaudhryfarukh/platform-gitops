@@ -206,7 +206,11 @@ Where excess load is turned away today, from the outside in:
    `Retry-After`. This stops one runaway client, not many clients together.
 2. **HPA**: adds pods at 65% CPU of requests, within the nodes that exist;
    `business-critical` lets new pods displace tooling when nodes are full.
-3. **ledgerflow**: every request has a 15 s deadline, statements 10 s and
+3. **ledgerflow**: with `config.rateLimit.rps` set, each API key has a token
+   bucket and gets 429 with `Retry-After` beyond it, before touching the
+   database. Buckets are per replica, so the real limit grows with the
+   replica count; the setting is off until real per-client rates are known.
+   Past that, every request has a 15 s deadline, statements 10 s and
    lock waits 5 s. A request that runs into any of them gets 503 with
    `Retry-After: 1`; nothing was committed, so retrying with the same
    `Idempotency-Key` is safe. Bodies over 64 KB get 413.
@@ -215,8 +219,9 @@ Where excess load is turned away today, from the outside in:
 
 Two weak points, both in ledgerflow rather than here:
 
-- **Nothing refuses work early.** There is no limit on requests in flight,
-  so under overload requests queue for a pool connection until their 15 s
+- **Nothing refuses work early in aggregate.** The per-key rate limit stops
+  one client; there is no limit on requests in flight across all of them, so
+  under overload requests queue for a pool connection until their 15 s
   deadline instead of being refused at once. Latency climbs all the way to
   the deadline before anything is shed. A bound on in-flight requests sized
   to the pool, answering 503 with `Retry-After` straight away, would shed

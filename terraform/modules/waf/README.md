@@ -27,7 +27,7 @@ if the ALB is ever made internet-facing.
 
 Only blocked and counted requests are logged, to `aws-waf-logs-<name>`,
 encrypted with a key of this module's, with the `authorization` header
-redacted. Nothing alerts on WAF activity yet; Prometheus does not see these
+redacted: it carries ledgerflow API keys. Nothing alerts on WAF activity yet; Prometheus does not see these
 metrics.
 
 ```hcl

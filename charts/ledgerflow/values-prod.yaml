@@ -3,6 +3,10 @@
 # gitops/envs/prod/ledgerflow.yaml and only change through a promotion PR.
 
 config:
+  # Gateway mode keeps ledgerflow 0.2 accepting callers the way 0.1 did until
+  # every client holds an API key; then this flips to apikey, staging first.
+  # docs/runbooks/api-keys.md has the steps. 0.1 ignores the setting.
+  authMode: gateway
   logLevel: info
   webhookUrl: https://events.ledgerflow.example.com/v1/webhooks
 

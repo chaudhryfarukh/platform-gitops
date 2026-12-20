@@ -104,6 +104,9 @@ checked out next to this one:
 make kind-up
 kubectl -n ledgerflow port-forward svc/ledgerflow 8080:80 &
 curl -s localhost:8080/readyz
+key=$(kubectl -n ledgerflow exec deploy/ledgerflow -- /usr/local/bin/ledgerflow apikey create -actor ops:you)
+curl -s localhost:8080/v1/accounts -H "Authorization: Bearer $key" \
+  -H 'Idempotency-Key: demo-1' -d '{"owner":"demo","name":"Wallet","currency":"SAR"}'
 make kind-down
 ```
 
@@ -111,7 +114,9 @@ make kind-down
 `../ledgerflow` (override with `LEDGERFLOW_SRC=`) and loads it, starts a
 PostgreSQL 16 pod with a generated password, and installs the chart with
 `local/values-kind.yaml`. The migration Job runs as a Helm pre-install hook
-before the API starts. Locally the chart runs as a plain Deployment with a
+before the API starts. `/v1` needs an API key, minted with the ledgerflow
+CLI inside the pod as above; see
+[docs/runbooks/api-keys.md](docs/runbooks/api-keys.md). Locally the chart runs as a plain Deployment with a
 pre-created Secret; Rollouts, External Secrets and the ALB are EKS-only.
 
 ### Stand up an environment
@@ -218,6 +223,9 @@ thresholds. Rollback is reverting the PR. Details:
   `0.25` bucket, so ledgerflow must keep that bucket boundary.
 - The NetworkPolicy allows ingress from the whole VPC CIDR because ALB target
   IPs come from the private subnets; it does not narrow to the ALB itself.
+- Staging and prod run ledgerflow's `gateway` auth mode until every client
+  has an API key: until the switch, anything that can reach the internal ALB
+  can write under any `X-Actor`, as with ledgerflow 0.1.
 - WAF blocks are logged but nothing alerts on them, so a managed rule that
   starts rejecting legitimate requests shows up first as 403s at clients.
 - Prod has no copy of its data outside `me-central-1` until the residency
