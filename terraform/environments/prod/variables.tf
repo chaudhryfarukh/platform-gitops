@@ -22,3 +22,14 @@ variable "github_repository" {
   description = "owner/name of this repository, recorded in tags."
   type        = string
 }
+
+variable "monthly_budget_usd" {
+  description = "Monthly cost budget for this account (see docs/adr/0005-cost.md)."
+  type        = number
+}
+
+variable "alert_email_endpoints" {
+  description = "Email addresses subscribed to budget and backup alerts."
+  type        = list(string)
+  default     = []
+}

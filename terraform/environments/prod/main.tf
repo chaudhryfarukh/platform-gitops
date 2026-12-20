@@ -118,3 +118,18 @@ module "lb_controller_irsa" {
     aws-load-balancer-controller = file("${path.module}/../../policies/aws-load-balancer-controller.json")
   }
 }
+
+module "notifications" {
+  source = "../../modules/notifications"
+
+  name            = local.name
+  email_endpoints = var.alert_email_endpoints
+}
+
+module "budget" {
+  source = "../../modules/budget"
+
+  name              = local.name
+  monthly_limit_usd = var.monthly_budget_usd
+  sns_topic_arn     = module.notifications.topic_arn
+}
