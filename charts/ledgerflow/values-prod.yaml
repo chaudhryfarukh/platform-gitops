@@ -1,0 +1,70 @@
+# Prod. Identifiers below come from `terraform output` in
+# terraform/environments/prod. The image tag and digest live in
+# gitops/envs/prod/ledgerflow.yaml and only change through a promotion PR.
+
+config:
+  logLevel: info
+  webhookUrl: https://webhooks.example.com/ledgerflow
+
+externalSecrets:
+  enabled: true
+  region: us-east-1
+  roleArn: arn:aws:iam::222222222222:role/ledgerflow-prod-app-secrets
+  database:
+    secretArn: arn:aws:secretsmanager:us-east-1:222222222222:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf
+    host: ledgerflow-prod.c0000000000.us-east-1.rds.amazonaws.com
+  webhook:
+    secretName: ledgerflow/prod/webhook
+
+reloader:
+  enabled: true
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 9
+  targetCPUUtilizationPercentage: 65
+
+ingress:
+  enabled: true
+  host: ledgerflow.internal.example.com
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internal
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:222222222222:certificate/00000000-0000-0000-0000-000000000000
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/healthcheck-path: /readyz
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=20
+    alb.ingress.kubernetes.io/load-balancer-attributes: deletion_protection.enabled=true
+
+networkPolicy:
+  enabled: true
+  ingressCIDRs: ["10.40.0.0/16"]
+  databaseCIDRs: ["10.40.144.0/24", "10.40.145.0/24", "10.40.146.0/24"]
+
+serviceMonitor:
+  enabled: true
+
+rollout:
+  enabled: true
+  steps:
+    - setWeight: 5
+    - pause: {duration: 5m}
+    - setWeight: 20
+    - pause: {duration: 10m}
+    - setWeight: 50
+    - pause: {duration: 10m}
+  analysis:
+    enabled: true
+    interval: 1m
+    failureLimit: 2
+    maxErrorRate: 0.005
+    maxP95LatencySeconds: 0.25
