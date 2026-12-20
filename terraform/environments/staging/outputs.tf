@@ -49,3 +49,8 @@ output "database_backup_replica_arn" {
   description = "Replicated automated backups in dr_region, the source for a cross-region point-in-time restore."
   value       = module.rds.backup_replica_arn
 }
+
+output "backup_vault_name" {
+  description = "AWS Backup vault holding the daily and monthly recovery points."
+  value       = module.backup.vault_name
+}
