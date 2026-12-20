@@ -43,6 +43,9 @@ ingress:
     alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
     alb.ingress.kubernetes.io/healthcheck-path: /readyz
     alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=20
+    # terraform output waf_web_acl_arn. Removing this line does not detach the
+    # web ACL; set it to "none" for that.
+    alb.ingress.kubernetes.io/wafv2-acl-arn: arn:aws:wafv2:me-central-1:318745902163:regional/webacl/ledgerflow-staging/b2f5b3c0-f130-4271-b2dd-6234db31ef72
 
 networkPolicy:
   enabled: true

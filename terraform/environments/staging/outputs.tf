@@ -54,3 +54,8 @@ output "backup_vault_name" {
   description = "AWS Backup vault holding the daily and monthly recovery points."
   value       = module.backup.vault_name
 }
+
+output "waf_web_acl_arn" {
+  description = "Web ACL for the ledgerflow Ingress (alb.ingress.kubernetes.io/wafv2-acl-arn)."
+  value       = module.waf.web_acl_arn
+}

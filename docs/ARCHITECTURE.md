@@ -150,6 +150,11 @@ monitoring namespace, and egress to DNS, the database subnets on 5432, and
 port 443 outside private address space for the webhook receivers. The VPC CNI
 enforces NetworkPolicy itself; no separate policy engine runs.
 
+**Edge.** A WAF web ACL on the ALB answers 429, in ledgerflow's error
+format, to any source address above 1200 requests a minute, then applies
+AWS's known-bad-inputs and common rule sets. It logs only what it blocks or
+counts. See [the waf module](../terraform/modules/waf/README.md).
+
 **Admission.** Kyverno checks every workload template before it is
 admitted: no `:latest` or untagged images anywhere in the cluster, and in the
 ledgerflow namespace probes, resource requests with a memory limit, a
