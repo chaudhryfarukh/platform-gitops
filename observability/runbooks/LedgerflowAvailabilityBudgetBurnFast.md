@@ -27,10 +27,8 @@ transfers now.
 3. Database reachable? Readiness fails when it is not.
    ```sh
    kubectl -n ledgerflow get pods -l app.kubernetes.io/component=server
-   kubectl -n ledgerflow logs deploy/ledgerflow --since=10m | grep -i -m 20 error
+   kubectl -n ledgerflow logs -l app.kubernetes.io/component=server --since=10m | grep -i -m 20 error
    ```
-   (`rollout/ledgerflow` works with the Argo Rollouts kubectl plugin; `logs`
-   on one pod name is fine too.)
 
 ## Common causes
 
