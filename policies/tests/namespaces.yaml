@@ -1,0 +1,10 @@
+# Namespace labels for `kyverno apply` against the rendered chart (make
+# policies-check), matching what the ledgerflow Application sets.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Value
+metadata:
+  name: namespaces
+namespaceSelector:
+  - name: ledgerflow
+    labels:
+      platform-gitops/workload-policies: enforced

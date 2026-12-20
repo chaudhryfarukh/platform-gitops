@@ -14,7 +14,8 @@ targetRevision: main
 # healthy (see the Application health check in platform/argo-cd/values.yaml).
 #   -6  Prometheus Operator CRDs, so every add-on can ship a ServiceMonitor
 #   -5  argo-cd, cert-manager, metrics-server, kyverno
-#   -4  CRD-owning controllers that cert-manager issues webhook certs for
+#   -4  CRD-owning controllers that cert-manager issues webhook certs for, and
+#       the Kyverno policies (templates/policies.yaml)
 #   -3  platform-config (StorageClass, platform secrets), needs ESO CRDs
 #   -2  kube-prometheus-stack, needs gp3 and the Grafana/Alertmanager secrets
 #   -1  observability (rules, dashboards), needs Prometheus Operator CRDs

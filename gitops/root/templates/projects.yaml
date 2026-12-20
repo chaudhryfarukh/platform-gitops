@@ -52,3 +52,6 @@ spec:
       kind: LimitRange
     - group: rbac.authorization.k8s.io
       kind: "*"
+    # Nor ship admission policies or exceptions for itself.
+    - group: policies.kyverno.io
+      kind: "*"

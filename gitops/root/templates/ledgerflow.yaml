@@ -38,6 +38,8 @@ spec:
         # The pod spec passes the restricted Pod Security Standard; enforce it
         # so a future values change cannot quietly loosen it.
         pod-security.kubernetes.io/enforce: restricted
+        # Opts the namespace into the workload policies in /policies.
+        platform-gitops/workload-policies: enforced
         # ALB controller marks pods Ready only once they are registered and
         # healthy in the target group, so a rollout never outruns the ALB.
         elbv2.k8s.aws/pod-readiness-gate-inject: enabled

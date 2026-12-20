@@ -1,0 +1,59 @@
+# Containers in policed namespaces run as a non-root user. The namespace's
+# restricted Pod Security Standard enforces the same at pod admission; this
+# policy checks the pod template when the controller is applied, so a values
+# change that breaks it fails the Argo CD sync (and the CI check against the
+# rendered chart) instead of leaving a ReplicaSet unable to create pods.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-run-as-non-root
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  autogen:
+    podControllers:
+      controllers: []
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        platform-gitops/workload-policies: enforced
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets, daemonsets]
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [jobs, cronjobs]
+      - apiGroups: [argoproj.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [rollouts]
+  variables:
+    - name: podSpec
+      expression: >-
+        object.kind == 'CronJob' ? object.spec.jobTemplate.spec.template.spec : object.spec.template.spec
+    - name: podContext
+      expression: >-
+        has(variables.podSpec.securityContext) ? variables.podSpec.securityContext : {}
+    - name: containers
+      expression: >-
+        variables.podSpec.containers + variables.podSpec.?initContainers.orValue([])
+    # The container setting wins over the pod's, as in the kubelet.
+    - name: rootContainers
+      expression: >-
+        variables.containers.filter(c,
+          !(has(c.securityContext) && has(c.securityContext.runAsNonRoot)
+            ? c.securityContext.runAsNonRoot
+            : has(variables.podContext.runAsNonRoot) && variables.podContext.runAsNonRoot)
+          ||
+          (has(c.securityContext) && has(c.securityContext.runAsUser)
+            ? c.securityContext.runAsUser == 0
+            : has(variables.podContext.runAsUser) && variables.podContext.runAsUser == 0)
+        ).map(c, c.name)
+  validations:
+    - expression: size(variables.rootContainers) == 0
+      messageExpression: >-
+        'containers must set runAsNonRoot: true and must not run as uid 0: ' +
+        variables.rootContainers.join(', ')

@@ -150,6 +150,13 @@ monitoring namespace, and egress to DNS, the database subnets on 5432, and
 port 443 outside private address space for the webhook receivers. The VPC CNI
 enforces NetworkPolicy itself; no separate policy engine runs.
 
+**Admission.** Kyverno checks every workload template before it is
+admitted: no `:latest` or untagged images anywhere in the cluster, and in the
+ledgerflow namespace probes, resource requests with a memory limit, a
+non-root user, and images signed by this repository's build workflow with a
+signed SBOM. Pods themselves are not checked, so scaling never waits on
+Kyverno. See [policies/README.md](../policies/README.md).
+
 **Secrets.** ESO renders the RDS-managed master secret into `DATABASE_URL` and
 refreshes it every five minutes; Reloader restarts the Rollout when the Secret
 changes. See [ADR 0003](adr/0003-secrets.md).

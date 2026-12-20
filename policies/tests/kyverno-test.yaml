@@ -1,0 +1,116 @@
+# kyverno test policies/tests
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: workload-policies
+policies:
+  - ../disallow-latest-tag.yaml
+  - ../require-probes.yaml
+  - ../require-resources.yaml
+  - ../require-run-as-non-root.yaml
+  - ../verify-image-signatures.yaml
+resources:
+  - resources.yaml
+clusterResources:
+  - cluster.yaml
+results:
+  # disallow-latest-tag, all namespaces
+  - policy: disallow-latest-tag
+    isValidatingPolicy: true
+    kind: Rollout
+    resources: [compliant]
+    result: pass
+  - policy: disallow-latest-tag
+    isValidatingPolicy: true
+    kind: Deployment
+    resources: [latest-tag]
+    result: fail
+  - policy: disallow-latest-tag
+    isValidatingPolicy: true
+    kind: StatefulSet
+    resources: [untagged-init]
+    result: fail
+  - policy: disallow-latest-tag
+    isValidatingPolicy: true
+    kind: Deployment
+    resources: [unpoliced, no-readiness]
+    result: pass
+
+  # require-probes, policed namespaces, long-running controllers only
+  - policy: require-probes
+    isValidatingPolicy: true
+    kind: Rollout
+    resources: [compliant]
+    result: pass
+  - policy: require-probes
+    isValidatingPolicy: true
+    kind: Deployment
+    resources: [no-readiness]
+    result: fail
+  - policy: require-probes
+    isValidatingPolicy: true
+    kind: Deployment
+    resources: [unpoliced]
+    result: skip
+
+  # require-resources
+  - policy: require-resources
+    isValidatingPolicy: true
+    kind: Rollout
+    resources: [compliant]
+    result: pass
+  - policy: require-resources
+    isValidatingPolicy: true
+    kind: Job
+    resources: [migrate]
+    result: pass
+  - policy: require-resources
+    isValidatingPolicy: true
+    kind: Deployment
+    resources: [no-memory-limit]
+    result: fail
+  - policy: require-resources
+    isValidatingPolicy: true
+    kind: CronJob
+    resources: [init-without-requests]
+    result: fail
+  - policy: require-resources
+    isValidatingPolicy: true
+    kind: Deployment
+    resources: [unpoliced]
+    result: skip
+
+  # require-run-as-non-root
+  - policy: require-run-as-non-root
+    isValidatingPolicy: true
+    kind: Rollout
+    resources: [compliant]
+    result: pass
+  - policy: require-run-as-non-root
+    isValidatingPolicy: true
+    kind: Deployment
+    resources: [non-root-per-container]
+    result: pass
+  - policy: require-run-as-non-root
+    isValidatingPolicy: true
+    kind: Deployment
+    resources: [uid-zero, container-allows-root]
+    result: fail
+  - policy: require-run-as-non-root
+    isValidatingPolicy: true
+    kind: Deployment
+    resources: [unpoliced]
+    result: skip
+
+  # verify-image-signatures: only the offline paths. A digest-pinned image
+  # from our registry needs ghcr.io and Rekor and is exercised in the cluster.
+  - policy: verify-image-signatures
+    isImageValidatingPolicy: true
+    kind: Rollout
+    resources: [compliant]
+    result: pass
+  - policy: verify-image-signatures
+    isImageValidatingPolicy: true
+    kind: Rollout
+    resources: [ledgerflow-by-tag]
+    result: fail
