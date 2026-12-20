@@ -258,6 +258,50 @@ spec:
               {{ $value | humanizePercentage }} of money-moving operations in {{ $labels.namespace }}
               ended in status="error" over the last 10 minutes.
             runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowTransferErrors.md
+        # 401 and 429 are 4xx, so the availability SLO counts them as good:
+        # ledgerflow answered as designed. A caller with a missing or revoked
+        # key gets nothing else, though, and nothing else would show it.
+        # Tickets, not pages: the fix is nearly always on the caller's side.
+        # There is no per-key label (it would make series count grow with
+        # every key), so these only notice a caller that is a visible share
+        # of /v1 traffic; the runbooks find which one. In AUTH_MODE=gateway
+        # ledgerflow never answers 401.
+        - alert: LedgerflowClientsUnauthorized
+          expr: |
+            (
+              sum by (namespace) (rate(ledgerflow_http_request_duration_seconds_count{job="ledgerflow",route=~"[A-Z]+ /v1/.+",code="401"}[15m]))
+              /
+              sum by (namespace) (rate(ledgerflow_http_request_duration_seconds_count{job="ledgerflow",route=~"[A-Z]+ /v1/.+"}[15m]))
+            ) > 0.05
+            and
+            sum by (namespace) (increase(ledgerflow_http_request_duration_seconds_count{job="ledgerflow",route=~"[A-Z]+ /v1/.+",code="401"}[15m])) >= 50
+          for: 15m
+          labels:
+            severity: ticket
+          annotations:
+            summary: Callers are being turned away for lack of a valid API key
+            description: '{{ $value | humanizePercentage }} of /v1 requests in {{ $labels.namespace }} were answered 401 over the last 15 minutes.'
+            runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowClientsUnauthorized.md
+        # A burst of 429s is the per-key limiter doing its job, and clients
+        # are told when to come back (Retry-After). Half an hour of it means a
+        # caller is built to need more than its limit, or the limit is below
+        # what real traffic needs.
+        - alert: LedgerflowClientsRateLimited
+          expr: |
+            (
+              sum by (namespace) (rate(ledgerflow_http_request_duration_seconds_count{job="ledgerflow",route=~"[A-Z]+ /v1/.+",code="429"}[15m]))
+              /
+              sum by (namespace) (rate(ledgerflow_http_request_duration_seconds_count{job="ledgerflow",route=~"[A-Z]+ /v1/.+"}[15m]))
+            ) > 0.05
+            and
+            sum by (namespace) (increase(ledgerflow_http_request_duration_seconds_count{job="ledgerflow",route=~"[A-Z]+ /v1/.+",code="429"}[15m])) >= 100
+          for: 30m
+          labels:
+            severity: ticket
+          annotations:
+            summary: Callers are being held at their rate limit
+            description: '{{ $value | humanizePercentage }} of /v1 requests in {{ $labels.namespace }} were answered 429 over the last 15 minutes.'
+            runbook_url: https://github.com/chaudhryfarukh/platform-gitops/blob/main/observability/runbooks/LedgerflowClientsRateLimited.md
         - alert: LedgerflowPodRestarting
           expr: increase(kube_pod_container_status_restarts_total{namespace="ledgerflow",container="ledgerflow"}[30m]) > 3
           labels:
