@@ -1,0 +1,54 @@
+{{- if not .Values.environment }}
+{{- fail "environment is required: render with -f values-<environment>.yaml" }}
+{{- end }}
+# Cluster add-ons: may create cluster-scoped resources (CRDs, webhooks,
+# ClusterRoles) and pull charts from the pinned upstream repositories only.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  description: Cluster add-ons owned by the platform team
+  sourceRepos:
+    - {{ .Values.repoURL }}
+    {{- range $name, $app := .Values.apps }}
+    {{- if $app.repoURL }}
+    - {{ $app.repoURL }}
+    {{- end }}
+    {{- end }}
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+---
+# ledgerflow: one namespace, this repository, no cluster-scoped resources
+# except its own Namespace. A chart change cannot grant itself RBAC or CRDs.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: ledgerflow
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  description: The ledgerflow service
+  sourceRepos:
+    - {{ .Values.repoURL }}
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: ledgerflow
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange
+    - group: rbac.authorization.k8s.io
+      kind: "*"

@@ -1,0 +1,17 @@
+# From `terraform -chdir=terraform/environments/prod output`.
+environment: prod
+
+apps:
+  aws-load-balancer-controller:
+    valuesObject:
+      clusterName: ledgerflow-prod
+      region: us-east-1
+      vpcId: vpc-0000000000000000b
+      serviceAccount:
+        annotations:
+          eks.amazonaws.com/role-arn: arn:aws:iam::222222222222:role/ledgerflow-prod-aws-load-balancer-controller
+  platform-config:
+    valuesObject:
+      environment: prod
+      region: us-east-1
+      roleArn: arn:aws:iam::222222222222:role/ledgerflow-prod-platform-secrets

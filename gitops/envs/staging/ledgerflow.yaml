@@ -1,0 +1,5 @@
+# Written by the ledgerflow release workflow after an image is built, signed
+# and attested. Do not edit by hand.
+image:
+  tag: "0.1.0"
+  digest: ""

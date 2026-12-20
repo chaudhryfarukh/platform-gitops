@@ -1,0 +1,88 @@
+# Shared by every cluster. Per-cluster values (from `terraform output`) are in
+# values-<environment>.yaml.
+
+environment: ""
+repoURL: https://github.com/OWNER/platform-gitops.git
+targetRevision: main
+
+# Add-ons, keyed by Application name. Each one gets
+#   gitops/platform/<name>/values.yaml and, if present,
+#   gitops/platform/<name>/values-<environment>.yaml
+# plus anything under valuesObject (cluster-specific IDs).
+#
+# Sync waves: Argo CD only starts a wave once everything in the previous one is
+# healthy (see the Application health check in platform/argo-cd/values.yaml).
+#   -6  Prometheus Operator CRDs, so every add-on can ship a ServiceMonitor
+#   -5  argo-cd, cert-manager, metrics-server
+#   -4  CRD-owning controllers that cert-manager issues webhook certs for
+#   -3  platform-config (StorageClass, platform secrets), needs ESO CRDs
+#   -2  kube-prometheus-stack, needs gp3 and the Grafana/Alertmanager secrets
+#   -1  observability (rules, dashboards), needs Prometheus Operator CRDs
+#    0  ledgerflow
+apps:
+  prometheus-operator-crds:
+    namespace: monitoring
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: prometheus-operator-crds
+    # Must match the operator version kube-prometheus-stack ships (v0.96.0).
+    version: 34.0.0
+    syncWave: -6
+    serverSideApply: true
+  argo-cd:
+    namespace: argocd
+    repoURL: https://argoproj.github.io/argo-helm
+    chart: argo-cd
+    version: 10.20.12
+    syncWave: -5
+  cert-manager:
+    namespace: cert-manager
+    repoURL: https://charts.jetstack.io
+    chart: cert-manager
+    version: v1.21.4
+    syncWave: -5
+  metrics-server:
+    namespace: kube-system
+    repoURL: https://kubernetes-sigs.github.io/metrics-server
+    chart: metrics-server
+    version: 3.14.0
+    syncWave: -5
+  external-secrets:
+    namespace: external-secrets
+    repoURL: https://charts.external-secrets.io
+    chart: external-secrets
+    # 3.0.0 shipped two days before this was pinned; wait for a patch release.
+    version: 2.15.0
+    syncWave: -4
+  aws-load-balancer-controller:
+    namespace: kube-system
+    repoURL: https://aws.github.io/eks-charts
+    chart: aws-load-balancer-controller
+    version: 3.8.0
+    syncWave: -4
+  argo-rollouts:
+    namespace: argo-rollouts
+    repoURL: https://argoproj.github.io/argo-helm
+    chart: argo-rollouts
+    version: 2.44.1
+    syncWave: -4
+  reloader:
+    namespace: reloader
+    repoURL: https://stakater.github.io/stakater-charts
+    chart: reloader
+    version: 2.2.20
+    syncWave: -4
+  platform-config:
+    namespace: monitoring
+    path: gitops/platform/platform-config
+    syncWave: -3
+  kube-prometheus-stack:
+    namespace: monitoring
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    version: 96.9.1
+    syncWave: -2
+    # The operator CRDs exceed the 256 KiB last-applied annotation limit.
+    serverSideApply: true
+
+ledgerflow:
+  enabled: true

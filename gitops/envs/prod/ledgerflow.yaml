@@ -1,0 +1,5 @@
+# Changed only by a promotion PR (`make promote` or the Promote workflow),
+# which copies the tag and digest that staging is running.
+image:
+  tag: "0.1.0"
+  digest: ""
