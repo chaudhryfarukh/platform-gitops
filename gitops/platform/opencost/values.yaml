@@ -1,0 +1,48 @@
+# Cost allocation by namespace, workload and label, priced from AWS's public
+# on-demand price list. It answers "which workload is the cost"; the bill
+# itself (Savings Plans, credits, data transfer) is the budget's job, see
+# docs/adr/0005-cost.md. No UI ingress: kubectl port-forward svc/opencost 9090.
+
+opencost:
+  exporter:
+    # defaultClusterId comes from gitops/root/values-<env>.yaml.
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 1Gi
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+
+  # kube-prometheus-stack's Prometheus: the source for usage, and where
+  # OpenCost's own price metrics are scraped back to (serviceMonitor below).
+  prometheus:
+    internal:
+      serviceName: kube-prometheus-stack-prometheus
+      namespaceName: monitoring
+      port: 9090
+
+  metrics:
+    serviceMonitor:
+      enabled: true
+
+  ui:
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+
+  # Not used: no AI agent talks to this cluster.
+  mcp:
+    enabled: false
+
+# Both images run as uid 1001 already. Root filesystems stay writable: the
+# exporter writes its config under /var/configs and the UI templates its nginx
+# config at start.
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault

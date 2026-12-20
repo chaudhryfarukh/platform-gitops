@@ -18,7 +18,8 @@ targetRevision: main
 #       the Kyverno policies (templates/policies.yaml)
 #   -3  platform-config (StorageClass, platform secrets), needs ESO CRDs
 #   -2  kube-prometheus-stack, needs gp3 and the Grafana/Alertmanager secrets
-#   -1  observability (rules, dashboards), needs Prometheus Operator CRDs
+#   -1  observability (rules, dashboards), needs Prometheus Operator CRDs;
+#       opencost, needs Prometheus
 #    0  ledgerflow
 apps:
   prometheus-operator-crds:
@@ -94,6 +95,13 @@ apps:
     syncWave: -2
     # The operator CRDs exceed the 256 KiB last-applied annotation limit.
     serverSideApply: true
+  opencost:
+    namespace: opencost
+    repoURL: https://opencost.github.io/opencost-helm-chart
+    chart: opencost
+    # OpenCost 1.121.5. 2.5.37 (1.122.0) was two days old when this was pinned.
+    version: 2.5.36
+    syncWave: -1
 
 ledgerflow:
   enabled: true

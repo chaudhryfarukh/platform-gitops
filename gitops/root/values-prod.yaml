@@ -17,3 +17,8 @@ apps:
       environment: prod
       region: me-central-1
       roleArn: arn:aws:iam::604197385521:role/ledgerflow-prod-platform-secrets
+  opencost:
+    valuesObject:
+      opencost:
+        exporter:
+          defaultClusterId: ledgerflow-prod

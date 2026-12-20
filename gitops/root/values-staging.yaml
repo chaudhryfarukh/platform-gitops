@@ -17,3 +17,8 @@ apps:
       environment: staging
       region: me-central-1
       roleArn: arn:aws:iam::318745902163:role/ledgerflow-staging-platform-secrets
+  opencost:
+    valuesObject:
+      opencost:
+        exporter:
+          defaultClusterId: ledgerflow-staging
