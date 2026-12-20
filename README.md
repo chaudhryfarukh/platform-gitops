@@ -75,7 +75,7 @@ picture, including subnets, IAM roles and failure modes, is in
 | [`policies`](policies) | Kyverno admission policies (image tags and signatures, probes, resources, non-root) with CLI tests |
 | [`.github/workflows`](.github/workflows) | infra CI with plan comments, chart CI, reusable build-and-sign, promotion |
 | [`local`](local) | kind cluster, throwaway PostgreSQL, values for a laptop |
-| [`docs`](docs) | architecture, decision records, disaster recovery runbook |
+| [`docs`](docs) | architecture, decision records, day-2 operations, runbooks for disaster recovery and API keys |
 
 ## Quickstart
 
@@ -133,6 +133,9 @@ pre-created Secret; Rollouts, External Secrets and the ALB are EKS-only.
    and `charts/ledgerflow/values-<env>.yaml`, set the webhook secret in
    Secrets Manager, and bootstrap Argo CD as described in
    [gitops/README.md](gitops/README.md).
+
+Kubernetes upgrades, node rotation and secret rotation from then on:
+[docs/operations.md](docs/operations.md).
 
 The account IDs (`318745902163` staging, `604197385521` prod), ARNs, VPC IDs,
 RDS endpoints and the `ledgerflow.example.com` domain in this repository are
@@ -238,7 +241,11 @@ thresholds. Rollback is reverting the PR. Details:
 
 - In ledgerflow: a bound on in-flight requests, and a readiness check that
   does not wait for a pool connection (see "Overload" in
-  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#overload)).
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#overload)); signing webhooks
+  with two keys during a rotation, so receivers need not accept both.
+- A reminder when a cluster's Kubernetes minor nears the end of standard
+  support or its nodes fall behind the newest AMI release; until then the
+  [day-2 operations guide](docs/operations.md) relies on someone checking.
 - Karpenter for node provisioning and Spot diversification.
 - A least-privilege database role for the application, using IAM
   authentication, and `sslmode=verify-full` with the RDS CA bundle.
