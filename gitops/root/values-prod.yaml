@@ -5,13 +5,13 @@ apps:
   aws-load-balancer-controller:
     valuesObject:
       clusterName: ledgerflow-prod
-      region: us-east-1
-      vpcId: vpc-0000000000000000b
+      region: me-central-1
+      vpcId: vpc-07c1e95b2d4f8a3e6
       serviceAccount:
         annotations:
-          eks.amazonaws.com/role-arn: arn:aws:iam::222222222222:role/ledgerflow-prod-aws-load-balancer-controller
+          eks.amazonaws.com/role-arn: arn:aws:iam::604197385521:role/ledgerflow-prod-aws-load-balancer-controller
   platform-config:
     valuesObject:
       environment: prod
-      region: us-east-1
-      roleArn: arn:aws:iam::222222222222:role/ledgerflow-prod-platform-secrets
+      region: me-central-1
+      roleArn: arn:aws:iam::604197385521:role/ledgerflow-prod-platform-secrets

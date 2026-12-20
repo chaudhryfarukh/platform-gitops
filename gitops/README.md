@@ -43,7 +43,7 @@ Sync hook (-1), then the Rollout, Services and Ingress (0).
 ## Bootstrapping a cluster
 
 ```sh
-aws eks update-kubeconfig --name ledgerflow-staging --region us-east-1
+aws eks update-kubeconfig --name ledgerflow-staging --region me-central-1
 helm repo add argo https://argoproj.github.io/argo-helm
 helm install argo-cd argo/argo-cd -n argocd --create-namespace \
   --version 10.20.12 -f gitops/platform/argo-cd/values.yaml

@@ -1,5 +1,5 @@
 environment: ""
-region: us-east-1
+region: me-central-1
 # IRSA role allowed to read platform/<environment>/* (terraform output
 # irsa_role_arns.platform_secrets).
 roleArn: ""

@@ -13,6 +13,11 @@ else. It creates:
   after this account's environment (`staging` or `prod`), which is configured
   with required reviewers and a `main`-only deployment branch rule.
 
+`me-central-1` is an opt-in region: enable it in each account first (account
+settings, or `aws account enable-region --region-name me-central-1`), or
+every regional call fails with an authorization error that does not mention
+the region.
+
 ```sh
 cd terraform/bootstrap
 terraform init

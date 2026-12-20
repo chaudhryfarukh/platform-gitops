@@ -30,7 +30,7 @@ module "eks" {
   name               = "ledgerflow-prod"
   kubernetes_version = "1.35"
   subnet_ids         = module.vpc.private_subnet_ids
-  admin_role_arns    = ["arn:aws:iam::222222222222:role/break-glass"]
+  admin_role_arns    = ["arn:aws:iam::604197385521:role/break-glass"]
 
   node_groups = {
     general = {

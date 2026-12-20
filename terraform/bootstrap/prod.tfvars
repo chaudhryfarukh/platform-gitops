@@ -1,4 +1,4 @@
-account_id        = "222222222222"
-region            = "us-east-1"
+account_id        = "604197385521"
+region            = "me-central-1"
 environment       = "prod"
 github_repository = "OWNER/platform-gitops"

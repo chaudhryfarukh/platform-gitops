@@ -51,7 +51,7 @@ module "eks" {
     general = {
       # Several interchangeable types so a Spot shortage in one pool does not
       # leave the group empty.
-      instance_types = ["m6i.large", "m6a.large", "m5.large", "m5a.large"]
+      instance_types = ["m6i.large", "m5.large", "m5d.large"]
       capacity_type  = "SPOT"
       min_size       = 2
       max_size       = 4

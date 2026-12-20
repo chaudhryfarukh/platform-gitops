@@ -1,10 +1,11 @@
-# chart-testing: everything that needs CRDs or AWS, with placeholder IDs.
+# chart-testing: everything that needs CRDs or AWS, with IDs shaped like the
+# staging account's.
 externalSecrets:
   enabled: true
-  roleArn: arn:aws:iam::111111111111:role/ci
+  roleArn: arn:aws:iam::318745902163:role/ledgerflow-ci-app-secrets
   database:
-    secretArn: arn:aws:secretsmanager:us-east-1:111111111111:secret:rds!db-ci-AbCdEf
-    host: db.example.internal
+    secretArn: arn:aws:secretsmanager:me-central-1:318745902163:secret:rds!db-5a0e7c93-1b8f-4d26-9e41-c3f8a27d6b05-Hq2LmZ
+    host: ledgerflow-ci.cq7mzk2fh4ta.me-central-1.rds.amazonaws.com
   webhook:
     secretName: ledgerflow/ci/webhook
 reloader:
@@ -13,11 +14,11 @@ autoscaling:
   enabled: true
 ingress:
   enabled: true
-  host: ledgerflow.ci.example.com
+  host: api.ci.ledgerflow.example.com
 networkPolicy:
   enabled: true
-  ingressCIDRs: ["10.0.0.0/16"]
-  databaseCIDRs: ["10.0.144.0/24"]
+  ingressCIDRs: ["10.30.0.0/16"]
+  databaseCIDRs: ["10.30.144.0/24", "10.30.145.0/24", "10.30.146.0/24"]
 serviceMonitor:
   enabled: true
 rollout:
