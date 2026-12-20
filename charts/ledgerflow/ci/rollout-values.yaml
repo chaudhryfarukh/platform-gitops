@@ -1,11 +1,14 @@
 # chart-testing: everything that needs CRDs or AWS, with IDs shaped like the
 # staging account's.
+config:
+  webhookUrl: https://events.ci.ledgerflow.example.com/v1/webhooks
 externalSecrets:
   enabled: true
   roleArn: arn:aws:iam::318745902163:role/ledgerflow-ci-app-secrets
   database:
     secretArn: arn:aws:secretsmanager:me-central-1:318745902163:secret:rds!db-5a0e7c93-1b8f-4d26-9e41-c3f8a27d6b05-Hq2LmZ
     host: ledgerflow-ci.cq7mzk2fh4ta.me-central-1.rds.amazonaws.com
+    poolMaxConns: 8
   webhook:
     secretName: ledgerflow/ci/webhook
 reloader:

@@ -19,10 +19,14 @@ replicaCount: 2
 
 config:
   logLevel: info
+  # Absolute https URL for webhook delivery. Empty: ledgerflow writes events
+  # to its log, and neither WEBHOOK_URL nor WEBHOOK_SECRET is set. When set,
+  # the Secret below must hold WEBHOOK_SECRET as well.
   webhookUrl: ""
 
 # Where DATABASE_URL and WEBHOOK_SECRET come from: either a Secret that
-# already exists (local clusters, CI) or an ExternalSecret (below).
+# already exists (local clusters, CI) or an ExternalSecret (below). Pool
+# options go in the URL there, e.g. ?pool_max_conns=10.
 existingSecret: ""
 
 externalSecrets:
@@ -42,8 +46,13 @@ externalSecrets:
     port: 5432
     name: ledgerflow
     sslMode: require
+    # Connections per pod (pool_max_conns in DATABASE_URL). 0 keeps the
+    # ledgerflow default, max(4, CPUs on the node): 4 on 2-vCPU nodes. Size it
+    # so HPA maxReplicas x this stays well under the instance's max_connections.
+    poolMaxConns: 0
   webhook:
-    # Secrets Manager name of a JSON secret with a "secret" key.
+    # Secrets Manager name of a JSON secret with a "secret" key. Only read
+    # when config.webhookUrl is set.
     secretName: ""
 
 # Restart pods when the Secret changes (needs Stakater Reloader in the cluster).
@@ -92,6 +101,8 @@ probes:
 # Time for endpoint removal to reach kube-proxy and the ALB target group
 # before the process gets SIGTERM.
 preStopSleepSeconds: 10
+# preStop (10s), then ledgerflow's own shutdown: /readyz fails and it keeps
+# serving for 5s, then drains in-flight requests for up to 20s. 35s in all.
 terminationGracePeriodSeconds: 40
 
 podSecurityContext:

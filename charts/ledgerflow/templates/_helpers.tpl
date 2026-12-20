@@ -155,13 +155,20 @@ spec:
         {{- include "ledgerflow.env" . | nindent 8 }}
         - name: PORT
           value: "8080"
+        {{- /*
+        Both or neither: ledgerflow refuses to start with WEBHOOK_URL and no
+        WEBHOOK_SECRET, so the secret is only referenced when a URL is set, and
+        then a Secret without the key stops the pod at creation instead.
+        */}}
+        {{- with .Values.config.webhookUrl }}
         - name: WEBHOOK_URL
-          value: {{ .Values.config.webhookUrl | quote }}
+          value: {{ . | quote }}
         - name: WEBHOOK_SECRET
           valueFrom:
             secretKeyRef:
-              name: {{ include "ledgerflow.secretName" . }}
+              name: {{ include "ledgerflow.secretName" $ }}
               key: WEBHOOK_SECRET
+        {{- end }}
       startupProbe:
         httpGet:
           path: /healthz
