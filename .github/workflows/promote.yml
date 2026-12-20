@@ -1,0 +1,59 @@
+name: promote
+
+# Opens the PR that moves the image staging runs to prod. The PR is the
+# approval: Argo CD deploys it to prod when it merges.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote-ledgerflow
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    steps:
+      # PRs opened with the default GITHUB_TOKEN do not trigger other
+      # workflows, so CI would never run on them. A GitHub App token does.
+      - id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+
+      - id: promote
+        run: |
+          scripts/promote.sh staging prod | tee promote.log
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "tag=$(sed -n -E 's/^  tag: "(.*)"$/\1/p' gitops/envs/prod/ledgerflow.yaml)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open pull request
+        if: steps.promote.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG: ${{ steps.promote.outputs.tag }}
+        run: |
+          branch="promote/ledgerflow-${TAG}"
+          git config user.name "platform-gitops-release[bot]"
+          git config user.email "platform-gitops-release[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "deploy(prod): promote ledgerflow ${TAG}"
+          git push --force origin "$branch"
+          { echo "Promotes the image staging is running."; echo; sed 's/^/    /' promote.log; } > pr-body.md
+          gh pr create --base main --head "$branch" \
+            --title "deploy(prod): promote ledgerflow ${TAG}" \
+            --body-file pr-body.md
