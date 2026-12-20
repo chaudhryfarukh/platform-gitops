@@ -39,3 +39,8 @@ output "irsa_role_arns" {
     aws_load_balancer_ctrl = module.lb_controller_irsa.role_arn
   }
 }
+
+output "alerts_topic_arn" {
+  description = "SNS topic for budget and backup alerts; subscribe the on-call integration here."
+  value       = module.notifications.topic_arn
+}

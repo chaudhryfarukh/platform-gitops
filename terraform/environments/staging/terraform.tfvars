@@ -6,3 +6,8 @@ github_repository  = "chaudhryfarukh/platform-gitops"
 admin_role_arns = [
   "arn:aws:iam::318745902163:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_PlatformAdmin_4c8e1a92f05b3d67",
 ]
+
+# A little above the estimate in docs/adr/0005-cost.md; revisit after the
+# first few real bills.
+monthly_budget_usd    = 400
+alert_email_endpoints = ["platform-alerts@ledgerflow.example.com"]

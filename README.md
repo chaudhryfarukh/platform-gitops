@@ -66,7 +66,7 @@ picture, including subnets, IAM roles and failure modes, is in
 
 | Path | Contents |
 | --- | --- |
-| [`terraform/modules`](terraform/modules) | `vpc`, `eks`, `rds-postgres`, `irsa`, `secrets`, each with a README |
+| [`terraform/modules`](terraform/modules) | `vpc`, `eks`, `rds-postgres`, `irsa`, `secrets`, `notifications`, `budget`, each with a README |
 | [`terraform/environments`](terraform/environments) | `staging` and `prod` roots, S3 state with native locking |
 | [`terraform/bootstrap`](terraform/bootstrap) | state bucket and GitHub OIDC roles, run once per account |
 | [`charts/ledgerflow`](charts/ledgerflow) | the service chart: Deployment or Rollout, ExternalSecret, migration Job, PDB, HPA, NetworkPolicy, ServiceMonitor |
