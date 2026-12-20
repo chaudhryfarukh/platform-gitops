@@ -164,6 +164,13 @@ thresholds. Rollback is reverting the PR. Details:
 - **Burn-rate alerts over threshold alerts.** Pages track how fast the error
   budget is being spent across a long and a short window, so a brief spike
   that has ended stops paging. Covered by promtool unit tests.
+- **Declines are not errors.** ledgerflow labels transfers `completed`,
+  `declined`, `invalid`, `replayed` or `error`. Only `error` (a 5xx) counts
+  against the SLO or pages; a declined payment is the ledger working.
+- **Webhook delivery is paged on stopping, not on lag.** Lag follows the
+  oldest undelivered event, which one event in a long backoff keeps high
+  while everything else flows. The page needs pending events and no
+  successful delivery for 15 minutes.
 - **Add-on versions are pinned and rendered in CI.** The `addons` job renders
   every upstream chart with this repository's values and validates the output,
   so a values typo fails a PR rather than a sync.

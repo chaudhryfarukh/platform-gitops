@@ -30,6 +30,11 @@ Run migrations as one Kubernetes Job per release:
 
 - A failed migration fails the sync. The Rollout is never updated, and the
   running version keeps serving against the unchanged schema.
+- ledgerflow backs this up from its side: `serve` refuses to start while any
+  migration is pending, so a release that skipped the Job fails visibly at
+  start instead of serving against the wrong schema. `migrate` holds a
+  Postgres advisory lock, so a Job retried by hand or a second run alongside
+  it waits rather than conflicts.
 - The old version keeps serving during the whole canary, and a rollback is
   an image revert with no schema change. So every migration has to work with
   both the previous and the new release: expand (add nullable columns, new
@@ -42,9 +47,10 @@ Run migrations as one Kubernetes Job per release:
 ## Alternatives considered
 
 - **initContainer.** Runs in every pod, on every reschedule and every HPA
-  scale-out, all racing for the migration lock. A broken migration shows up
-  as CrashLoopBackOff across pods instead of one failed sync, and it slows
-  every scale-out by the time it takes to connect and check the schema.
+  scale-out. The advisory lock makes that safe but serial: pods queue behind
+  each other at start. A broken migration shows up as CrashLoopBackOff across
+  pods instead of one failed sync, and every scale-out waits for a schema
+  check.
 - **Migrate at application startup.** The same problems as the
   initContainer, plus the serving process needs DDL privileges.
 - **A separate pipeline step in CI.** CI would need network access to the

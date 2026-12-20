@@ -155,10 +155,24 @@ refreshes it every five minutes; Reloader restarts the Rollout when the Secret
 changes. See [ADR 0003](adr/0003-secrets.md).
 
 **Observability.** kube-prometheus-stack scrapes ledgerflow through a
-ServiceMonitor. Multi-window burn-rate alerts cover a 99.9% availability SLO
-and a "99% of requests under 250 ms" latency SLO, plus outbox lag, restarts
-and missing metrics. Every alert links to a runbook in
-`observability/runbooks/`.
+ServiceMonitor. Multi-window burn-rate alerts on
+`ledgerflow_http_request_duration_seconds` cover a 99.9% availability SLO
+(5xx by the `code` label) and a "99% of requests under 250 ms" latency SLO.
+Separate alerts watch money-moving operations that end in
+`status="error"` (declines are business outcomes and do not count), webhook
+delivery stopping or abandoning events, outbox lag, restarts and missing
+metrics. Every alert links to a runbook in `observability/runbooks/`.
+
+**Shutdown and startup.** On termination the pod sleeps 10 s in `preStop`
+while the ALB deregisters it; ledgerflow then fails `/readyz`, keeps serving
+for 5 s and drains in-flight requests for up to 20 s, inside the 40 s grace
+period. On start, `ledgerflow serve` exits if the schema is behind the
+binary, so a release whose migration did not run cannot serve.
+
+**Database connections.** Each pod opens at most `pool_max_conns`
+connections (10 in prod, set through `DATABASE_URL`). At the HPA maximum of 9
+replicas that is 90, far below what db.m6g.large allows, which leaves room to
+raise either number.
 
 ## Failure modes
 
@@ -166,7 +180,8 @@ and missing metrics. Every alert links to a runbook in
 | --- | --- |
 | One AZ lost | Nodes, NAT and pods in the other two keep serving; RDS fails over to the standby (prod); the ALB stops routing to the lost AZ |
 | Bad release | Canary analysis aborts within one interval of a threshold being crossed; at most the current canary weight of traffic saw it |
-| Failed migration | The sync fails at wave -1; the Rollout is untouched and the running version keeps serving |
+| Failed migration | The sync fails at wave -1; the Rollout is untouched and the running version keeps serving. New pods of the new version could not start anyway: `serve` refuses a schema that is behind |
+| Webhook receiver down | Transfers keep committing; events wait in the outbox and retry with backoff for 10 to 14 hours; `LedgerflowOutboxStalled` pages after 15 minutes without a delivery |
 | Secrets Manager unreachable | ESO keeps the existing Kubernetes Secret; running and new pods are unaffected until a rotation |
 | Argo CD down | Nothing in the cluster changes and workloads keep running; deployments wait |
 | Prometheus down | Canary analysis gets no data and pauses; `LedgerflowMetricsAbsent` pages if any replica can still evaluate it |
