@@ -1,0 +1,24 @@
+extends: default
+
+ignore: |
+  build/
+  terraform/**/.terraform/
+  charts/*/templates/
+  gitops/root/templates/
+  gitops/platform/platform-config/templates/
+
+rules:
+  line-length:
+    max: 160
+    level: warning
+  document-start: disable
+  truthy:
+    # GitHub Actions' `on:` key.
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
+  braces:
+    max-spaces-inside: 1
+  indentation:
+    spaces: 2
+    indent-sequences: consistent

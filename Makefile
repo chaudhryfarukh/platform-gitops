@@ -1,0 +1,142 @@
+SHELL := bash
+.SHELLFLAGS := -euo pipefail -c
+.DEFAULT_GOAL := help
+MAKEFLAGS += --no-print-directory
+
+K8S_VERSION ?= 1.35.0
+ENVS        := staging prod
+TF_ROOTS    := terraform/bootstrap terraform/environments/staging terraform/environments/prod
+TF_DOCS     := $(wildcard terraform/modules/*) terraform/bootstrap
+CHART       := charts/ledgerflow
+CHART_VALUES := ci/default-values.yaml ci/rollout-values.yaml values-staging.yaml values-prod.yaml
+MANIFESTS   := build/manifests
+PYTHON      ?= python3
+KUSTOMIZE   ?= kustomize
+CRD_SCHEMAS := https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+
+KIND_CLUSTER   ?= ledgerflow
+LEDGERFLOW_SRC ?= ../ledgerflow
+
+.PHONY: help
+help: ## List targets
+	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-16s %s\n", $$1, $$2}'
+
+.PHONY: verify
+verify: terraform chart rules lint ## Run every check that needs no cloud credentials
+
+# --- Terraform --------------------------------------------------------------
+
+.PHONY: terraform tf-fmt tf-validate tf-lint tf-docs tf-docs-check checkov
+terraform: tf-fmt tf-validate tf-lint tf-docs-check checkov ## fmt, validate, tflint, docs and checkov
+
+tf-fmt: ## terraform fmt -check
+	terraform fmt -check -recursive -diff terraform
+
+tf-validate: ## init (no backend) and validate every root module
+	@for d in $(TF_ROOTS); do \
+	  echo "== $$d"; \
+	  terraform -chdir=$$d init -backend=false -input=false -lockfile=readonly >/dev/null; \
+	  terraform -chdir=$$d validate; \
+	done
+
+tf-lint: ## tflint over all modules and roots
+	tflint --chdir=terraform --init --config=$(CURDIR)/terraform/.tflint.hcl
+	tflint --chdir=terraform --recursive --config=$(CURDIR)/terraform/.tflint.hcl --format=compact
+
+tf-docs: ## Regenerate the inputs/outputs tables in module READMEs
+	@for m in $(TF_DOCS); do terraform-docs -c terraform/.terraform-docs.yml $$m >/dev/null; done
+
+tf-docs-check: ## Fail if a module README is out of date
+	@for m in $(TF_DOCS); do terraform-docs -c terraform/.terraform-docs.yml --output-check $$m >/dev/null; done
+
+checkov: ## Static security analysis of the Terraform
+	checkov -d terraform --framework terraform --quiet --compact --skip-download
+
+# --- Helm and manifests -----------------------------------------------------
+
+.PHONY: chart chart-lint manifests kubeconform addons
+chart: chart-lint manifests kubeconform ## Lint charts, render everything, validate with kubeconform
+
+chart-lint: ## helm lint every chart with every values file it is used with
+	@for v in $(CHART_VALUES); do helm lint --strict --kube-version $(K8S_VERSION) $(CHART) -f $(CHART)/$$v; done
+	helm lint --strict --kube-version $(K8S_VERSION) $(CHART) -f local/values-kind.yaml
+	@for e in $(ENVS); do helm lint --strict gitops/root -f gitops/root/values-$$e.yaml; done
+	helm lint --strict gitops/platform/platform-config --set environment=staging,roleArn=arn:aws:iam::111111111111:role/ci
+
+manifests: ## Render all in-repo charts and kustomizations into build/manifests
+	@mkdir -p $(MANIFESTS) && find $(MANIFESTS) -name '*.yaml' -delete
+	@for v in $(CHART_VALUES); do \
+	  helm template ledgerflow $(CHART) -n ledgerflow --kube-version $(K8S_VERSION) -f $(CHART)/$$v \
+	    > $(MANIFESTS)/ledgerflow-$$(basename $$v .yaml).yaml; \
+	done
+	@helm template ledgerflow $(CHART) -n ledgerflow --kube-version $(K8S_VERSION) -f local/values-kind.yaml \
+	  > $(MANIFESTS)/ledgerflow-kind.yaml
+	@for e in $(ENVS); do \
+	  helm template root gitops/root -f gitops/root/values-$$e.yaml > $(MANIFESTS)/apps-$$e.yaml; \
+	  helm template platform-config gitops/platform/platform-config \
+	    --set environment=$$e,roleArn=arn:aws:iam::000000000000:role/render > $(MANIFESTS)/platform-config-$$e.yaml; \
+	done
+	@for f in gitops/bootstrap/*.yaml; do cp $$f $(MANIFESTS)/bootstrap-$$(basename $$f); done
+	@cp local/postgres.yaml $(MANIFESTS)/local-postgres.yaml
+	@$(KUSTOMIZE) build observability > $(MANIFESTS)/observability.yaml
+	@ls $(MANIFESTS)
+
+kubeconform: ## Validate build/manifests against Kubernetes and CRD schemas
+	kubeconform -strict -summary -kubernetes-version $(K8S_VERSION) \
+	  -schema-location default -schema-location '$(CRD_SCHEMAS)' $(MANIFESTS)/*.yaml
+
+addons: ## Render upstream add-on charts with our values (needs the Helm repos)
+	@for e in $(ENVS); do K8S_VERSION=$(K8S_VERSION) PYTHON=$(PYTHON) scripts/render-addons.sh $$e; done
+
+# --- Observability ----------------------------------------------------------
+
+.PHONY: rules rules-test
+rules: rules-test
+
+rules-test: ## promtool check and unit-test the alerting rules
+	$(PYTHON) scripts/extract-rules.py observability/rules build/observability
+	promtool check rules build/observability/*.yaml
+	promtool test rules observability/tests/*.yaml
+	$(PYTHON) -m json.tool observability/dashboards/ledgerflow.json >/dev/null
+
+# --- Repo hygiene -----------------------------------------------------------
+
+.PHONY: lint yamllint actionlint
+lint: yamllint actionlint ## yamllint and actionlint
+
+yamllint:
+	yamllint --strict .
+
+actionlint:
+	actionlint
+
+# --- Local kind cluster -----------------------------------------------------
+
+.PHONY: kind-up kind-image kind-down promote
+kind-up: ## kind cluster + local PostgreSQL + the chart, image built from ../ledgerflow
+	kind get clusters | grep -qx $(KIND_CLUSTER) || kind create cluster --config local/kind.yaml
+	$(MAKE) kind-image
+	kubectl create namespace ledgerflow --dry-run=client -o yaml | kubectl apply -f -
+	@pw=$$(kubectl -n ledgerflow get secret postgres-local -o jsonpath='{.data.password}' 2>/dev/null | base64 -d || true); \
+	if [ -z "$$pw" ]; then pw=$$(openssl rand -hex 16); fi; \
+	kubectl -n ledgerflow create secret generic postgres-local --from-literal=password=$$pw \
+	  --dry-run=client -o yaml | kubectl apply -f -; \
+	kubectl -n ledgerflow create secret generic ledgerflow \
+	  --from-literal=DATABASE_URL="postgres://ledgerflow:$$pw@postgres:5432/ledgerflow?sslmode=disable" \
+	  --from-literal=WEBHOOK_SECRET=$$(openssl rand -hex 32) \
+	  --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n ledgerflow apply -f local/postgres.yaml
+	kubectl -n ledgerflow rollout status deployment/postgres --timeout=120s
+	helm upgrade --install ledgerflow $(CHART) -n ledgerflow -f local/values-kind.yaml --wait --timeout 5m
+	@echo
+	@echo "kubectl -n ledgerflow port-forward svc/ledgerflow 8080:80 && curl -s localhost:8080/readyz"
+
+kind-image: ## Build ledgerflow from LEDGERFLOW_SRC and load it into kind as ledgerflow:dev
+	docker build -t ledgerflow:dev $(LEDGERFLOW_SRC)
+	kind load docker-image ledgerflow:dev --name $(KIND_CLUSTER)
+
+kind-down: ## Delete the kind cluster
+	kind delete cluster --name $(KIND_CLUSTER)
+
+promote: ## Copy the image staging runs into gitops/envs/prod
+	scripts/promote.sh staging prod
