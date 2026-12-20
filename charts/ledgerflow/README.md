@@ -1,0 +1,52 @@
+# ledgerflow chart
+
+Deploys the [ledgerflow](https://github.com/OWNER/ledgerflow) API. The same
+chart serves a laptop kind cluster (plain Deployment, pre-created Secret) and
+EKS (Argo Rollouts canary, External Secrets, ALB, ServiceMonitor); the
+difference is entirely in values.
+
+| Concern | Default | Staging / prod |
+| --- | --- | --- |
+| Workload | Deployment, `maxUnavailable: 0` | Argo Rollouts canary with background analysis |
+| Secrets | `existingSecret` | `ExternalSecret` from Secrets Manager via a namespace-scoped `SecretStore` and IRSA |
+| Migrations | Helm `pre-install,pre-upgrade` hook Job | Argo CD `Sync` hook Job in wave -1 |
+| Traffic | ClusterIP | internal ALB, weighted target groups during canaries |
+| Scaling | fixed replicas | HPA on CPU, fast up, slow down |
+| Isolation | none | default-deny NetworkPolicy plus DNS, database subnets, Prometheus, HTTPS egress |
+
+`values.schema.json` rejects unknown keys, insecure security contexts
+(`readOnlyRootFilesystem: false`, privilege escalation), non-HTTPS webhook
+URLs and a half-configured `externalSecrets` block, so most mistakes fail at
+`helm template` time rather than in the cluster.
+
+## Things that are easy to get wrong
+
+- **Migration Job labels.** The Job shares the base labels (so NetworkPolicy
+  egress applies to it) but not `app.kubernetes.io/component: server`, which
+  every Service, the PDB, the HPA target and the topology spread select on.
+  Otherwise a running migration pod would receive traffic.
+- **Migration Job service account.** It runs as the namespace default account
+  because, under plain Helm, a pre-install hook runs before the chart's own
+  ServiceAccount exists.
+- **ServiceMonitor.** Rollouts adds `-canary` and `-stable` Services that
+  select the same pods; only the root Service is scraped. The
+  `rollouts-pod-template-hash` pod label is copied onto every series so the
+  AnalysisTemplate can query the canary ReplicaSet alone.
+- **Topology spread** uses `matchLabelKeys` with the right hash label for the
+  workload kind (each revision spreads on its own) and
+  `nodeTaintsPolicy: Honor` (an unreachable AZ is not counted as a domain).
+- **Inconclusive analysis.** With no canary traffic the queries return an
+  empty vector; neither condition matches and the rollout pauses instead of
+  promoting something nobody exercised.
+
+## Values
+
+See [`values.yaml`](values.yaml) (commented) and the environment files
+[`values-staging.yaml`](values-staging.yaml) and
+[`values-prod.yaml`](values-prod.yaml). Image tag and digest are deliberately
+absent from both; they come from `gitops/envs/<env>/ledgerflow.yaml`.
+
+```sh
+helm lint charts/ledgerflow -f charts/ledgerflow/values-prod.yaml
+helm template ledgerflow charts/ledgerflow -n ledgerflow -f charts/ledgerflow/values-prod.yaml
+```

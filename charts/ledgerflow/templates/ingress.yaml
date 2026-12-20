@@ -1,0 +1,31 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "ledgerflow.fullname" . }}
+  labels:
+    {{- include "ledgerflow.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - host: {{ required "ingress.host is required when ingress is enabled" .Values.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "ledgerflow.fullname" . }}
+                port:
+                  {{- if .Values.rollout.enabled }}
+                  # Argo Rollouts writes the weighted forward action into the
+                  # alb.ingress.kubernetes.io/actions.<service> annotation.
+                  name: use-annotation
+                  {{- else }}
+                  name: http
+                  {{- end }}
+{{- end }}

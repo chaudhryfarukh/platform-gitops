@@ -1,0 +1,17 @@
+ledgerflow {{ include "ledgerflow.tag" . }} is deployed as a {{ include "ledgerflow.workloadKind" . }} in {{ .Release.Namespace }}.
+
+{{- if .Values.migrations.enabled }}
+
+Migration job logs:
+  kubectl -n {{ .Release.Namespace }} logs job/{{ include "ledgerflow.fullname" . }}-migrate
+{{- end }}
+
+{{- if .Values.rollout.enabled }}
+
+Watch the canary:
+  kubectl argo rollouts -n {{ .Release.Namespace }} get rollout {{ include "ledgerflow.fullname" . }} --watch
+{{- end }}
+
+Local access:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "ledgerflow.fullname" . }} 8080:{{ .Values.service.port }}
+  curl -s localhost:8080/readyz
