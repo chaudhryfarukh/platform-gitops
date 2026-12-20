@@ -11,16 +11,32 @@ tests:
     input_series:
       - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
         values: '1x180'
-      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="201"}'
-        values: '0+1999x180'
-      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="500"}'
+      - series: 'ledgerflow_http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="201"}'
+        values: '0+1699x180'
+      # Declined transfers are answers, not failures: they must not burn budget.
+      - series: 'ledgerflow_http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="409"}'
+        values: '0+300x180'
+      - series: 'ledgerflow_http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="500"}'
         values: '0+1x180'
-      - series: 'http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="201",le="0.25"}'
-        values: '0+1990x180'
-      - series: 'http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="500",le="0.25"}'
+      - series: 'ledgerflow_http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="201",le="0.25"}'
+        values: '0+1690x180'
+      - series: 'ledgerflow_http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="409",le="0.25"}'
+        values: '0+300x180'
+      - series: 'ledgerflow_http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="500",le="0.25"}'
         values: '0+1x180'
+      # A third of transfers declined or invalid, none failing on our side.
+      - series: 'ledgerflow_transfers_total{job="ledgerflow",namespace="ledgerflow",kind="transfer",status="completed"}'
+        values: '0+1400x180'
+      - series: 'ledgerflow_transfers_total{job="ledgerflow",namespace="ledgerflow",kind="transfer",status="declined"}'
+        values: '0+500x180'
+      - series: 'ledgerflow_transfers_total{job="ledgerflow",namespace="ledgerflow",kind="transfer",status="invalid"}'
+        values: '0+200x180'
+      - series: 'ledgerflow_outbox_deliveries_total{job="ledgerflow",namespace="ledgerflow",result="delivered"}'
+        values: '0+1400x180'
+      - series: 'ledgerflow_outbox_deliveries_total{job="ledgerflow",namespace="ledgerflow",result="retry"}'
+        values: '0+3x180'
       # Health checks fail constantly here and must not count against the SLO.
-      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/readyz",method="GET",status="503"}'
+      - series: 'ledgerflow_http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="GET /readyz",method="GET",code="503"}'
         values: '0+500x180'
       - series: 'ledgerflow_outbox_lag_seconds{job="ledgerflow",namespace="ledgerflow"}'
         values: '2x180'
@@ -31,6 +47,8 @@ tests:
       - {eval_time: 3h, alertname: LedgerflowLatencyBudgetBurnSlow, exp_alerts: []}
       - {eval_time: 3h, alertname: LedgerflowOutboxLagHigh, exp_alerts: []}
       - {eval_time: 3h, alertname: LedgerflowMetricsAbsent, exp_alerts: []}
+      - {eval_time: 3h, alertname: LedgerflowTransferErrors, exp_alerts: []}
+      - {eval_time: 3h, alertname: LedgerflowOutboxEventsAbandoned, exp_alerts: []}
     promql_expr_test:
       # Compared in parts per million: the order in which `sum` adds series is
       # not fixed, so the last bit of the raw ratio differs between runs.
@@ -45,9 +63,9 @@ tests:
     input_series:
       - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
         values: '1x30'
-      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="201"}'
+      - series: 'ledgerflow_http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="201"}'
         values: '0+970x30'
-      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="502"}'
+      - series: 'ledgerflow_http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="502"}'
         values: '0+30x30'
     alert_rule_test:
       - eval_time: 2m
@@ -70,9 +88,9 @@ tests:
     input_series:
       - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
         values: '1x180'
-      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/accounts",method="GET",status="200"}'
+      - series: 'ledgerflow_http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="GET /v1/accounts/{id}",method="GET",code="200"}'
         values: '0+996x180'
-      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/accounts",method="GET",status="500"}'
+      - series: 'ledgerflow_http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="GET /v1/accounts/{id}",method="GET",code="500"}'
         values: '0+4x180'
     alert_rule_test:
       - eval_time: 3h
@@ -95,9 +113,9 @@ tests:
     input_series:
       - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
         values: '1x90'
-      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="201"}'
+      - series: 'ledgerflow_http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="201"}'
         values: '0+900x20 18000+1000x70'
-      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="500"}'
+      - series: 'ledgerflow_http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="500"}'
         values: '0+100x20 2000+0x70'
     alert_rule_test:
       - eval_time: 15m
@@ -122,9 +140,9 @@ tests:
     input_series:
       - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
         values: '1x30'
-      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="201"}'
+      - series: 'ledgerflow_http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="201"}'
         values: '0+1000x30'
-      - series: 'http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="201",le="0.25"}'
+      - series: 'ledgerflow_http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",route="POST /v1/transfers",method="POST",code="201",le="0.25"}'
         values: '0+800x30'
     alert_rule_test:
       - eval_time: 10m
@@ -177,6 +195,69 @@ tests:
               summary: Webhook delivery has effectively stopped
               description: The oldest undelivered outbox event in ledgerflow is 21m 0s old.
               runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxStalled.md
+
+  - name: server errors on transfers page, declines do not
+    interval: 1m
+    input_series:
+      - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
+        values: '1x30'
+      - series: 'ledgerflow_transfers_total{job="ledgerflow",namespace="ledgerflow",kind="transfer",status="completed"}'
+        values: '0+60x30'
+      - series: 'ledgerflow_transfers_total{job="ledgerflow",namespace="ledgerflow",kind="transfer",status="declined"}'
+        values: '0+25x30'
+      - series: 'ledgerflow_transfers_total{job="ledgerflow",namespace="ledgerflow",kind="transfer",status="invalid"}'
+        values: '0+10x30'
+      # Replays are retries answered from storage and stay out of the ratio.
+      - series: 'ledgerflow_transfers_total{job="ledgerflow",namespace="ledgerflow",kind="transfer",status="replayed"}'
+        values: '0+40x30'
+      - series: 'ledgerflow_transfers_total{job="ledgerflow",namespace="ledgerflow",kind="capture",status="error"}'
+        values: '0+5x30'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: LedgerflowTransferErrors
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: LedgerflowTransferErrors
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              namespace: ledgerflow
+            exp_annotations:
+              summary: Money-moving operations are failing with server errors
+              description: 5% of money-moving operations in ledgerflow ended in status="error" over the last 10 minutes.
+              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowTransferErrors.md
+
+  - name: abandoned webhook events open a ticket, including the first one
+    interval: 1m
+    input_series:
+      - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
+        values: '1x45'
+      - series: 'ledgerflow_outbox_deliveries_total{job="ledgerflow",namespace="ledgerflow",result="delivered"}'
+        values: '0+20x45'
+      # The failed series does not exist until the first event is abandoned.
+      - series: 'ledgerflow_outbox_deliveries_total{job="ledgerflow",namespace="ledgerflow",result="failed"}'
+        values: '_x10 1x10 2x24'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: LedgerflowOutboxEventsAbandoned
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: LedgerflowOutboxEventsAbandoned
+        exp_alerts: &abandoned
+          - exp_labels:
+              severity: ticket
+              namespace: ledgerflow
+            exp_annotations:
+              summary: Webhook events were abandoned after their last delivery attempt
+              description: At least one outbox event in ledgerflow used up its delivery attempts in the last 15 minutes and will not be retried.
+              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxEventsAbandoned.md
+      - eval_time: 30m
+        alertname: LedgerflowOutboxEventsAbandoned
+        exp_alerts: *abandoned
+      # Nothing new has failed for 15 minutes.
+      - eval_time: 40m
+        alertname: LedgerflowOutboxEventsAbandoned
+        exp_alerts: []
 
   - name: crash looping pod
     interval: 1m
