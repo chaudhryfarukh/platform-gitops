@@ -30,8 +30,8 @@ for `argoproj.io/Application` (Argo CD stopped assessing child app health in
 | ---: | --- | --- |
 | -6 | prometheus-operator-crds | every later chart can ship a ServiceMonitor |
 | -5 | argo-cd, cert-manager, metrics-server, kyverno | webhook certs, HPA metrics, admission policies before any workload |
-| -4 | external-secrets, aws-load-balancer-controller, argo-rollouts, reloader | need cert-manager |
-| -3 | platform-config | needs ESO CRDs; creates the Grafana and Alertmanager secrets |
+| -4 | external-secrets, aws-load-balancer-controller, argo-rollouts, reloader, vertical-pod-autoscaler | need cert-manager; VPA CRDs before ledgerflow's VPA object |
+| -3 | platform-config | needs ESO CRDs; creates the Grafana and Alertmanager secrets and the PriorityClasses |
 | -2 | kube-prometheus-stack | needs gp3 and those secrets |
 | -1 | observability, opencost | need PrometheusRule CRDs, Grafana's sidecar and Prometheus itself |
 |  0 | ledgerflow | needs all of the above |

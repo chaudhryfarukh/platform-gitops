@@ -142,7 +142,19 @@ empty result counts as inconclusive, which pauses it rather than promoting.
 **Scaling and disruption.** The HPA scales on CPU, 3 to 9 replicas in prod and
 2 to 4 in staging. Pods spread across zones with `DoNotSchedule`, and a PDB
 lets node drains and EKS upgrades take one pod at a time. A `preStop` sleep
-keeps each pod serving until the ALB has deregistered it.
+keeps each pod serving until the ALB has deregistered it. A
+VerticalPodAutoscaler in `Off` mode recommends requests without applying
+them; since the HPA scales on CPU as a share of the request, changing the
+request is a reviewed values change, not something a controller does.
+
+**Priority.** There is no node autoscaler, so on full nodes the scheduler
+has to choose. ledgerflow pods and the migration Job run as
+`business-critical` and may preempt tooling at the default priority
+(OpenCost, the VPA recommender, Grafana). Prometheus and Alertmanager run as
+`platform-critical`, above ledgerflow, because alerts and canary analysis
+depend on them. The Kyverno admission controller uses the built-in
+`system-cluster-critical`; it syncs before the chart that defines the other
+two classes.
 
 **Isolation.** The namespace enforces the `restricted` Pod Security Standard.
 A default-deny NetworkPolicy allows ingress from the VPC (the ALB) and the
@@ -185,6 +197,40 @@ binary, so a release whose migration did not run cannot serve.
 connections (10 in prod, set through `DATABASE_URL`). At the HPA maximum of 9
 replicas that is 90, far below what db.m6g.large allows, which leaves room to
 raise either number.
+
+## Overload
+
+Where excess load is turned away today, from the outside in:
+
+1. **WAF**: one source address above 1200 requests a minute gets 429 with
+   `Retry-After`. This stops one runaway client, not many clients together.
+2. **HPA**: adds pods at 65% CPU of requests, within the nodes that exist;
+   `business-critical` lets new pods displace tooling when nodes are full.
+3. **ledgerflow**: every request has a 15 s deadline, statements 10 s and
+   lock waits 5 s. A request that runs into any of them gets 503 with
+   `Retry-After: 1`; nothing was committed, so retrying with the same
+   `Idempotency-Key` is safe. Bodies over 64 KB get 413.
+4. **Database**: each pod holds at most `pool_max_conns` connections;
+   requests beyond that wait for one inside their deadline.
+
+Two weak points, both in ledgerflow rather than here:
+
+- **Nothing refuses work early.** There is no limit on requests in flight,
+  so under overload requests queue for a pool connection until their 15 s
+  deadline instead of being refused at once. Latency climbs all the way to
+  the deadline before anything is shed. A bound on in-flight requests sized
+  to the pool, answering 503 with `Retry-After` straight away, would shed
+  earlier and more cheaply.
+- **Readiness competes with requests for connections.** `/readyz` pings the
+  database through the same pool with a 2 s timeout, and the probe (every
+  5 s, 2 s timeout, two failures) takes a pod out after about 10 s. When the
+  pool is saturated on every pod at once, every pod goes unready together,
+  the ALB has no targets and answers 503 to everyone, load drops, pods come
+  back, and the cycle can repeat. A readiness check that does not wait
+  behind requests for a connection would keep a busy pod in service.
+
+Clients retrying on `Retry-After: 1` all at once can sustain an overload;
+they should add jitter.
 
 ## Failure modes
 

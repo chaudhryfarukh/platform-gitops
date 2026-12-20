@@ -15,6 +15,9 @@ reloader:
   enabled: true
 autoscaling:
   enabled: true
+priorityClassName: business-critical
+verticalPodAutoscaler:
+  enabled: true
 ingress:
   enabled: true
   host: api.ci.ledgerflow.example.com

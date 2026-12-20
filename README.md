@@ -228,6 +228,9 @@ thresholds. Rollback is reverting the PR. Details:
 
 ## Roadmap
 
+- In ledgerflow: a bound on in-flight requests, and a readiness check that
+  does not wait for a pool connection (see "Overload" in
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#overload)).
 - Karpenter for node provisioning and Spot diversification.
 - A least-privilege database role for the application, using IAM
   authentication, and `sslmode=verify-full` with the RDS CA bundle.

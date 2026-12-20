@@ -14,9 +14,11 @@ targetRevision: main
 # healthy (see the Application health check in platform/argo-cd/values.yaml).
 #   -6  Prometheus Operator CRDs, so every add-on can ship a ServiceMonitor
 #   -5  argo-cd, cert-manager, metrics-server, kyverno
-#   -4  CRD-owning controllers that cert-manager issues webhook certs for, and
-#       the Kyverno policies (templates/policies.yaml)
-#   -3  platform-config (StorageClass, platform secrets), needs ESO CRDs
+#   -4  CRD-owning controllers that cert-manager issues webhook certs for, the
+#       VPA recommender and CRDs, and the Kyverno policies
+#       (templates/policies.yaml)
+#   -3  platform-config (StorageClass, PriorityClasses, platform secrets),
+#       needs ESO CRDs
 #   -2  kube-prometheus-stack, needs gp3 and the Grafana/Alertmanager secrets
 #   -1  observability (rules, dashboards), needs Prometheus Operator CRDs;
 #       opencost, needs Prometheus
@@ -82,6 +84,13 @@ apps:
     repoURL: https://stakater.github.io/stakater-charts
     chart: reloader
     version: 2.2.20
+    syncWave: -4
+  vertical-pod-autoscaler:
+    namespace: kube-system
+    repoURL: https://kubernetes.github.io/autoscaler
+    chart: vertical-pod-autoscaler
+    # VPA 1.8.1. Recommender only; see platform/vertical-pod-autoscaler.
+    version: 0.18.0
     syncWave: -4
   platform-config:
     namespace: monitoring

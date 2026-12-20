@@ -1,0 +1,29 @@
+# Recommendations only. The updater would evict pods to apply new requests
+# and the admission controller would rewrite them at pod creation; both
+# would fight the HPA, which scales ledgerflow on CPU utilisation of those
+# requests, and Argo CD, which owns them in git. People read the
+# recommendations and change values-<env>.yaml.
+admissionController:
+  enabled: false
+
+updater:
+  enabled: false
+
+recommender:
+  # Nothing waits on the recommender, and it keeps its state in
+  # VerticalPodAutoscalerCheckpoint objects, so one replica that restarts
+  # now and then loses nothing. A PDB on a single replica would only block
+  # node drains.
+  replicas: 1
+  podDisruptionBudget:
+    enabled: false
+  logLevel: 2
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+crds:
+  enabled: true

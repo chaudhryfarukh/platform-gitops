@@ -1,0 +1,21 @@
+{{- if .Values.verticalPodAutoscaler.enabled }}
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: {{ include "ledgerflow.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ledgerflow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+spec:
+  targetRef:
+    apiVersion: {{ include "ledgerflow.workloadAPIVersion" . }}
+    kind: {{ include "ledgerflow.workloadKind" . }}
+    name: {{ include "ledgerflow.fullname" . }}
+  updatePolicy:
+    updateMode: "Off"
+  resourcePolicy:
+    containerPolicies:
+      - containerName: ledgerflow
+        controlledResources: ["cpu", "memory"]
+{{- end }}

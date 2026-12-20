@@ -4,9 +4,12 @@
 
 admissionController:
   # The signature policy fails closed: while no admission controller answers,
-  # pods in policed namespaces cannot be created. Three replicas (the chart
-  # adds a PDB) keep a node drain or a zone outage from getting there.
+  # workloads in policed namespaces cannot be created or changed. Three
+  # replicas (the chart adds a PDB) keep a node drain or a zone outage from
+  # getting there, and the built-in class keeps them from being preempted.
+  # Kyverno syncs before platform-config, so it cannot use the classes there.
   replicas: 3
+  priorityClassName: system-cluster-critical
   topologySpreadConstraints:
     - maxSkew: 1
       topologyKey: topology.kubernetes.io/zone
