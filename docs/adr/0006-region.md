@@ -31,9 +31,10 @@ types are on offer and what everything costs.
 - New instance generations and some managed services arrive here later than
   elsewhere. Check `aws ec2 describe-instance-type-offerings --location-type
   availability-zone --region me-central-1` before changing node types.
-- There is no cross-region recovery yet. A regional outage means restoring
-  from snapshots into another region by hand. Recovery point and time
-  objectives for that case are not defined.
+- Cross-region recovery is built but switched per environment with
+  `dr_region`: staging replicates to `eu-west-2`, prod does not until step 1
+  below is answered. Recovery point and time targets are in
+  [ADR 0007](0007-backups-and-dr.md).
 
 ## Path to a second region
 
@@ -41,7 +42,9 @@ types are on offer and what everything costs.
    the customers and regulators involved. This decides whether the next steps
    happen at all.
 2. Replicate RDS automated backups (or run a cross-region read replica) into
-   `eu-west-2`, encrypted with a key in that region.
+   `eu-west-2`, encrypted with a key in that region. Done for automated
+   backups and AWS Backup copies, behind `dr_region`
+   ([ADR 0007](0007-backups-and-dr.md)).
 3. Add `terraform/environments/prod-euw2` with the same modules and a
    non-overlapping CIDR, and a matching `values-prod-euw2.yaml` in
    `gitops/root`. Argo CD in that cluster reconciles the same Git state.

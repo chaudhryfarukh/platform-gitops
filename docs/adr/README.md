@@ -12,3 +12,4 @@ its status changed and a link to the one that replaces it.
 | [0004](0004-migrations.md) | One migration Job per release, not an initContainer |
 | [0005](0005-cost.md) | Cost estimate and the trade-offs it drove |
 | [0006](0006-region.md) | me-central-1, with eu-west-2 as the recovery option |
+| [0007](0007-backups-and-dr.md) | RDS PITR plus AWS Backup, cross-region copies behind `dr_region` |

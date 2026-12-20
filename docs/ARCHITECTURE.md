@@ -192,7 +192,8 @@ raise either number.
 | Secrets Manager unreachable | ESO keeps the existing Kubernetes Secret; running and new pods are unaffected until a rotation |
 | Argo CD down | Nothing in the cluster changes and workloads keep running; deployments wait |
 | Prometheus down | Canary analysis gets no data and pauses; `LedgerflowMetricsAbsent` pages if any replica can still evaluate it |
-| Region lost | Not covered by this repository; see "Region" below |
+| Database corrupted or deleted | Point-in-time restore into a new instance, then swap identifiers; see [the DR runbook](runbooks/disaster-recovery.md) |
+| Region lost | With `dr_region` set (staging), restore from replicated backups in `eu-west-2` into a rebuilt environment; prod has no copy outside the region yet. See "Region" below |
 
 ## Region
 
@@ -204,7 +205,14 @@ It is an opt-in region, so each account has to enable it before bootstrap.
 target. Nothing in this repository is region-specific beyond the values in
 `terraform.tfvars`, the backend blocks and the per-environment chart values,
 so a second region is a new environment directory plus a cluster entry in
-`gitops/`. Cross-region recovery itself (RDS automated backup replication or
-a cross-region read replica, a standby cluster) is on the roadmap, not built.
-Copying ledger data out of the Gulf may conflict with residency rules that
-apply to it; confirm that before turning replication on.
+`gitops/`.
+
+Backups reach `eu-west-2` only where `dr_region` is set: RDS replicates its
+automated backups there, and AWS Backup copies its daily and monthly
+recovery points to a locked vault, both under keys created in that region.
+Staging does this now. Prod does not: copying ledger data out of the Gulf
+may conflict with residency rules that apply to it, and that has to be
+confirmed first. A standby cluster is not built; the recovery environment
+would be created from this repository at the time.
+[ADR 0007](adr/0007-backups-and-dr.md) has the targets,
+[the DR runbook](runbooks/disaster-recovery.md) the procedure.

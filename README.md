@@ -66,7 +66,7 @@ picture, including subnets, IAM roles and failure modes, is in
 
 | Path | Contents |
 | --- | --- |
-| [`terraform/modules`](terraform/modules) | `vpc`, `eks`, `rds-postgres`, `irsa`, `secrets`, `notifications`, `budget`, each with a README |
+| [`terraform/modules`](terraform/modules) | `vpc`, `eks`, `rds-postgres`, `backup`, `irsa`, `secrets`, `notifications`, `budget`, each with a README |
 | [`terraform/environments`](terraform/environments) | `staging` and `prod` roots, S3 state with native locking |
 | [`terraform/bootstrap`](terraform/bootstrap) | state bucket and GitHub OIDC roles, run once per account |
 | [`charts/ledgerflow`](charts/ledgerflow) | the service chart: Deployment or Rollout, ExternalSecret, migration Job, PDB, HPA, NetworkPolicy, ServiceMonitor |
@@ -75,7 +75,7 @@ picture, including subnets, IAM roles and failure modes, is in
 | [`policies`](policies) | Kyverno admission policies (image tags and signatures, probes, resources, non-root) with CLI tests |
 | [`.github/workflows`](.github/workflows) | infra CI with plan comments, chart CI, reusable build-and-sign, promotion |
 | [`local`](local) | kind cluster, throwaway PostgreSQL, values for a laptop |
-| [`docs`](docs) | architecture and decision records |
+| [`docs`](docs) | architecture, decision records, disaster recovery runbook |
 
 ## Quickstart
 
@@ -188,6 +188,13 @@ thresholds. Rollback is reverting the PR. Details:
   no interface endpoints, Spot in staging only):
   [ADR 0005](docs/adr/0005-cost.md). Region choice and the recovery option
   in `eu-west-2`: [ADR 0006](docs/adr/0006-region.md).
+- **Two kinds of backup, on purpose.** RDS automated backups give
+  point-in-time recovery; AWS Backup keeps daily and monthly points in a
+  locked vault that outlives the instance. With `dr_region` set, both reach
+  `eu-west-2` under keys created there. Staging does this today; prod waits
+  on the residency question. RPO and RTO targets and the restore procedure:
+  [ADR 0007](docs/adr/0007-backups-and-dr.md),
+  [docs/runbooks/disaster-recovery.md](docs/runbooks/disaster-recovery.md).
 
 ## Known limitations
 
@@ -210,8 +217,11 @@ thresholds. Rollback is reverting the PR. Details:
   `0.25` bucket, so ledgerflow must keep that bucket boundary.
 - The NetworkPolicy allows ingress from the whole VPC CIDR because ALB target
   IPs come from the private subnets; it does not narrow to the ALB itself.
-- No cross-region recovery. A regional outage means a manual restore
-  elsewhere.
+- Prod has no copy of its data outside `me-central-1` until the residency
+  question in ADR 0006 is answered; a regional outage means waiting for the
+  region. Where cross-region copies exist (staging), the recovery environment
+  in `eu-west-2` is an outline in the runbook, not code, and no restore
+  drill has been logged yet.
 
 ## Roadmap
 
@@ -220,7 +230,10 @@ thresholds. Rollback is reverting the PR. Details:
   authentication, and `sslmode=verify-full` with the RDS CA bundle.
 - Renovate for chart and image versions alongside Dependabot for actions.
 - SSO for Argo CD and Grafana through the organisation's identity provider.
-- RDS backup replication to `eu-west-2`, once data residency allows it.
+- Turn on `dr_region` for prod once data residency allows it, and add a
+  `prod-euw2` environment to restore into.
+- Scheduled restore tests with AWS Backup restore testing, replacing the
+  manual monthly drill.
 
 ## License
 

@@ -135,3 +135,12 @@ module "budget" {
   monthly_limit_usd = var.monthly_budget_usd
   sns_topic_arn     = module.notifications.topic_arn
 }
+
+module "backup" {
+  source = "../../modules/backup"
+
+  name          = local.name
+  resource_arns = [module.rds.arn]
+  copy_region   = var.dr_region
+  sns_topic_arn = module.notifications.topic_arn
+}

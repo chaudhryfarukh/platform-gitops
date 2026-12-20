@@ -6,7 +6,7 @@ variable "name" {
 variable "publisher_services" {
   description = "AWS service principals allowed to publish to the topic, for this account only."
   type        = list(string)
-  default     = ["budgets.amazonaws.com", "backup.amazonaws.com"]
+  default     = ["budgets.amazonaws.com", "events.amazonaws.com"]
 }
 
 variable "email_endpoints" {
