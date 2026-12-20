@@ -1,0 +1,16 @@
+{{- with .Values.config.riskLimitsJson }}
+{{- $parsed := fromJson . }}
+{{- if hasKey $parsed "Error" }}
+{{- fail (printf "config.riskLimitsJson is not a JSON object: %s" (get $parsed "Error")) }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "ledgerflow.fullname" $ }}-config
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "ledgerflow.labels" $ | nindent 4 }}
+data:
+  risk-limits.json: |
+    {{- . | trim | nindent 4 }}
+{{- end }}

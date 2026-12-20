@@ -4,6 +4,10 @@
 # so a release is a one-line change.
 
 config:
+  # Gateway mode keeps ledgerflow 0.2 accepting callers the way 0.1 did until
+  # every client holds an API key; then this flips to apikey, staging first.
+  # docs/runbooks/api-keys.md has the steps. 0.1 ignores the setting.
+  authMode: gateway
   logLevel: debug
   webhookUrl: https://events.staging.ledgerflow.example.com/v1/webhooks
 

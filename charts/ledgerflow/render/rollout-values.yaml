@@ -4,6 +4,16 @@
 # on kind does not try.
 config:
   webhookUrl: https://events.ci.ledgerflow.example.com/v1/webhooks
+  rateLimit:
+    rps: 20
+    burst: 40
+  riskLimitsJson: |
+    {"limits": {"JPY": null}}
+  tracing:
+    endpoint: http://otel-collector.observability.svc:4318
+    env:
+      OTEL_TRACES_SAMPLER: parentbased_traceidratio
+      OTEL_TRACES_SAMPLER_ARG: "0.1"
 externalSecrets:
   enabled: true
   roleArn: arn:aws:iam::318745902163:role/ledgerflow-ci-app-secrets
@@ -25,6 +35,14 @@ ingress:
   host: api.ci.ledgerflow.example.com
 networkPolicy:
   enabled: true
+  extraEgress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+      ports:
+        - port: 4318
+          protocol: TCP
   ingressCIDRs: ["10.30.0.0/16"]
   databaseCIDRs: ["10.30.144.0/24", "10.30.145.0/24", "10.30.146.0/24"]
 serviceMonitor:

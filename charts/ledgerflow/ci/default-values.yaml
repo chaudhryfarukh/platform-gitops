@@ -2,3 +2,18 @@
 # a Secret and PostgreSQL (local/postgres.yaml) created before the install,
 # image built from ledgerflow and passed with --set.
 existingSecret: ledgerflow-ci
+
+# ledgerflow validates these at start, so the install fails if the chart
+# mounts or passes them wrongly.
+config:
+  rateLimit:
+    rps: 50
+  riskLimitsJson: |
+    {
+      "velocity_window": "5m",
+      "velocity_count": 30,
+      "limits": {
+        "SAR": {"single": "75000.00", "new_account": "3000.00", "daily": "150000.00"},
+        "JPY": null
+      }
+    }

@@ -9,6 +9,7 @@ difference is entirely in values.
 | --- | --- | --- |
 | Workload | Deployment, `maxUnavailable: 0` | Argo Rollouts canary with background analysis |
 | Secrets | `existingSecret` | `ExternalSecret` from Secrets Manager via a namespace-scoped `SecretStore` and IRSA |
+| Callers | API keys (`config.authMode: apikey`) | `gateway` until every client has a key, see [docs/runbooks/api-keys.md](../../docs/runbooks/api-keys.md) |
 | Migrations | Helm `pre-install,pre-upgrade` hook Job | Argo CD `Sync` hook Job in wave -1 |
 | Traffic | ClusterIP | internal ALB, weighted target groups during canaries |
 | Scaling | fixed replicas | HPA on CPU, fast up, slow down; VPA recommendations only |
@@ -54,6 +55,18 @@ URLs and a half-configured `externalSecrets` block, so most mistakes fail at
 - **Connection pool.** `externalSecrets.database.poolMaxConns` becomes
   `pool_max_conns` in `DATABASE_URL`. Keep HPA `maxReplicas` times this well
   under the RDS instance's `max_connections`.
+- **Rate limits are per replica.** `config.rateLimit.rps` is enforced in each
+  pod's memory, so a key's effective limit is that times the ready replicas,
+  and it rises when the HPA scales out.
+- **Risk limits are a JSON string.** `config.riskLimitsJson` is passed through
+  verbatim into a ConfigMap and mounted as `RISK_LIMITS_FILE`. YAML would not
+  do: Helm deletes keys set to null, and null is how the file disables a
+  currency. A checksum annotation restarts the pods when it changes, since
+  ledgerflow reads the file once.
+- **Tracing needs egress.** With `config.tracing.endpoint` set and the
+  NetworkPolicy on, add the collector to `networkPolicy.extraEgress`, or spans
+  are dropped. The schema rejects `OTEL_EXPORTER_OTLP_PROTOCOL=grpc`, which
+  ledgerflow would refuse at start.
 
 ## Values
 
