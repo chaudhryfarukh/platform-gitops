@@ -1,0 +1,48 @@
+{{- /*
+helm test: the Service routes to a pod that reports ready, which for
+ledgerflow means its schema is current and the database answers. Run by
+`ct install` on kind. Argo CD does not run Helm test hooks, so in the EKS
+clusters this Pod is never created.
+*/}}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "ledgerflow.fullname" . }}-test-readyz
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ledgerflow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: test
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: readyz
+      image: {{ .Values.tests.image }}
+      command:
+        - wget
+        - -q
+        - -O-
+        - -T
+        - "5"
+        - http://{{ include "ledgerflow.fullname" . }}:{{ .Values.service.port }}/readyz
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          memory: 32Mi

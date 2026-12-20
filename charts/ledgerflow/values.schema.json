@@ -423,6 +423,16 @@
       },
       "additionalProperties": false
     },
+    "tests": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
     "networkPolicy": {
       "type": "object",
       "properties": {
