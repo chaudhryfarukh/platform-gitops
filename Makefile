@@ -12,6 +12,11 @@ CHART_VALUES := ci/default-values.yaml ci/rollout-values.yaml values-staging.yam
 MANIFESTS   := build/manifests
 PYTHON      ?= python3
 KUSTOMIZE   ?= kustomize
+# platform-config gets its per-cluster values from the root app; reuse them
+# here (inside a loop over $$e) instead of keeping a second copy.
+PLATFORM_CONFIG_SET = --set environment=$$e \
+  --set region=$$(awk '$$1 == "region:" {print $$2; exit}' gitops/root/values-$$e.yaml) \
+  --set roleArn=$$(awk '$$1 == "roleArn:" {print $$2; exit}' gitops/root/values-$$e.yaml)
 CRD_SCHEMAS := https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
 
 KIND_CLUSTER   ?= ledgerflow
@@ -61,7 +66,7 @@ chart-lint: ## helm lint every chart with every values file it is used with
 	@for v in $(CHART_VALUES); do helm lint --strict --kube-version $(K8S_VERSION) $(CHART) -f $(CHART)/$$v; done
 	helm lint --strict --kube-version $(K8S_VERSION) $(CHART) -f local/values-kind.yaml
 	@for e in $(ENVS); do helm lint --strict gitops/root -f gitops/root/values-$$e.yaml; done
-	helm lint --strict gitops/platform/platform-config --set environment=staging,roleArn=arn:aws:iam::111111111111:role/ci
+	@for e in $(ENVS); do helm lint --strict gitops/platform/platform-config $(PLATFORM_CONFIG_SET); done
 
 manifests: ## Render all in-repo charts and kustomizations into build/manifests
 	@mkdir -p $(MANIFESTS) && find $(MANIFESTS) -name '*.yaml' -delete
@@ -73,8 +78,8 @@ manifests: ## Render all in-repo charts and kustomizations into build/manifests
 	  > $(MANIFESTS)/ledgerflow-kind.yaml
 	@for e in $(ENVS); do \
 	  helm template root gitops/root -f gitops/root/values-$$e.yaml > $(MANIFESTS)/apps-$$e.yaml; \
-	  helm template platform-config gitops/platform/platform-config \
-	    --set environment=$$e,roleArn=arn:aws:iam::000000000000:role/render > $(MANIFESTS)/platform-config-$$e.yaml; \
+	  helm template platform-config gitops/platform/platform-config $(PLATFORM_CONFIG_SET) \
+	    > $(MANIFESTS)/platform-config-$$e.yaml; \
 	done
 	@for f in gitops/bootstrap/*.yaml; do cp $$f $(MANIFESTS)/bootstrap-$$(basename $$f); done
 	@cp local/postgres.yaml $(MANIFESTS)/local-postgres.yaml
