@@ -1,0 +1,150 @@
+name: build-sign-image
+
+# Reusable: application repositories call this to build, push, sign and attach
+# an SBOM to their image. Because signing happens here, every image's Sigstore
+# certificate names this workflow file as the signer, so a cluster admission
+# policy only has to trust one identity, whatever repo the image came from.
+#
+#   jobs:
+#     image:
+#       uses: OWNER/platform-gitops/.github/workflows/build-sign-image.yml@main
+#       permissions:
+#         contents: read
+#         packages: write
+#         id-token: write
+#       with:
+#         image: ghcr.io/${{ github.repository }}
+#
+#   cosign verify ghcr.io/OWNER/ledgerflow@sha256:... \
+#     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+#     --certificate-identity-regexp '^https://github.com/OWNER/platform-gitops/.github/workflows/build-sign-image.yml@refs/'
+
+on:
+  workflow_call:
+    inputs:
+      image:
+        description: Image name without tag, e.g. ghcr.io/owner/ledgerflow
+        type: string
+        required: true
+      context:
+        description: Docker build context
+        type: string
+        default: .
+      dockerfile:
+        description: Path to the Dockerfile, relative to the repository root
+        type: string
+        default: Dockerfile
+      platforms:
+        description: Target platforms
+        type: string
+        default: linux/amd64,linux/arm64
+      push:
+        description: Push, sign and attest. False builds only (pull requests).
+        type: boolean
+        default: true
+    outputs:
+      digest:
+        description: sha256 digest of the pushed image index
+        value: ${{ jobs.build.outputs.digest }}
+      version:
+        description: Version tag derived from the git ref
+        value: ${{ jobs.build.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      version: ${{ steps.meta.outputs.version }}
+    env:
+      IMAGE: ${{ inputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: inputs.push
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ inputs.image }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=sha,format=long
+            type=ref,event=pr
+
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ inputs.dockerfile }}
+          platforms: ${{ inputs.platforms }}
+          push: ${{ inputs.push }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # SLSA provenance from BuildKit; the SBOM comes from syft below so it
+          # can be attached as a signed cosign attestation.
+          provenance: mode=max
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: inputs.push
+
+      - name: Generate SBOM (syft, SPDX)
+        if: inputs.push
+        uses: anchore/sbom-action@cbc38865ddc58538a945a03d89c790e960422bf2 # v0.24.4
+        with:
+          image: ${{ inputs.image }}@${{ steps.build.outputs.digest }}
+          format: spdx-json
+          output-file: sbom.spdx.json
+          upload-artifact: true
+          registry-username: ${{ github.actor }}
+          registry-password: ${{ github.token }}
+
+      # Keyless: the certificate is issued for this workflow run's OIDC
+      # identity and logged in Rekor. Always sign the digest, never a tag.
+      - name: Sign and attest
+        if: inputs.push
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          cosign sign --yes "${IMAGE}@${DIGEST}"
+          cosign attest --yes --type spdxjson --predicate sbom.spdx.json "${IMAGE}@${DIGEST}"
+
+      # Self-check before anyone deploys the digest. In a reusable workflow
+      # the github context describes the caller, so match the certificate on
+      # this file's path instead of a computed ref.
+      - name: Verify signature and SBOM attestation
+        if: inputs.push
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IDENTITY_REGEXP: ^https://github\.com/[^/]+/[^/]+/\.github/workflows/build-sign-image\.yml@refs/.+$
+        run: |
+          cosign verify "${IMAGE}@${DIGEST}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity-regexp "$IDENTITY_REGEXP" > /dev/null
+          cosign verify-attestation "${IMAGE}@${DIGEST}" --type spdxjson \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity-regexp "$IDENTITY_REGEXP" > /dev/null
+          {
+            echo "### ${IMAGE}"
+            echo "- digest: \`${DIGEST}\`"
+            echo "- signed, SBOM attested, verified"
+          } >> "$GITHUB_STEP_SUMMARY"
