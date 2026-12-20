@@ -1,0 +1,219 @@
+# promtool unit tests for observability/rules/ledgerflow.yaml.
+# Run with `make rules-test` (extracts the PrometheusRule spec first).
+rule_files:
+  - ../../build/observability/ledgerflow.rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: healthy traffic raises nothing
+    interval: 1m
+    input_series:
+      - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
+        values: '1x180'
+      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="201"}'
+        values: '0+1999x180'
+      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="500"}'
+        values: '0+1x180'
+      - series: 'http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="201",le="0.25"}'
+        values: '0+1990x180'
+      - series: 'http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="500",le="0.25"}'
+        values: '0+1x180'
+      # Health checks fail constantly here and must not count against the SLO.
+      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/readyz",method="GET",status="503"}'
+        values: '0+500x180'
+      - series: 'ledgerflow_outbox_lag_seconds{job="ledgerflow",namespace="ledgerflow"}'
+        values: '2x180'
+    alert_rule_test:
+      - {eval_time: 3h, alertname: LedgerflowAvailabilityBudgetBurnFast, exp_alerts: []}
+      - {eval_time: 3h, alertname: LedgerflowAvailabilityBudgetBurnSlow, exp_alerts: []}
+      - {eval_time: 3h, alertname: LedgerflowLatencyBudgetBurnFast, exp_alerts: []}
+      - {eval_time: 3h, alertname: LedgerflowLatencyBudgetBurnSlow, exp_alerts: []}
+      - {eval_time: 3h, alertname: LedgerflowOutboxLagHigh, exp_alerts: []}
+      - {eval_time: 3h, alertname: LedgerflowMetricsAbsent, exp_alerts: []}
+    promql_expr_test:
+      - expr: ledgerflow:http_errors:ratio_rate1h
+        eval_time: 3h
+        exp_samples:
+          - labels: 'ledgerflow:http_errors:ratio_rate1h{namespace="ledgerflow"}'
+            value: 0.0005
+
+  - name: 3% errors pages within minutes
+    interval: 1m
+    input_series:
+      - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
+        values: '1x30'
+      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="201"}'
+        values: '0+970x30'
+      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="502"}'
+        values: '0+30x30'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: LedgerflowAvailabilityBudgetBurnFast
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: LedgerflowAvailabilityBudgetBurnFast
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              slo: availability
+              namespace: ledgerflow
+            exp_annotations:
+              summary: ledgerflow is burning its 99.9% availability budget at 6x or more
+              description: 3% of requests in ledgerflow are failing with 5xx.
+              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowAvailabilityBudgetBurnFast.md
+
+  - name: a slow 0.4% error rate opens a ticket, not a page
+    interval: 1m
+    input_series:
+      - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
+        values: '1x180'
+      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/accounts",method="GET",status="200"}'
+        values: '0+996x180'
+      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/accounts",method="GET",status="500"}'
+        values: '0+4x180'
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: LedgerflowAvailabilityBudgetBurnFast
+        exp_alerts: []
+      - eval_time: 3h
+        alertname: LedgerflowAvailabilityBudgetBurnSlow
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              slo: availability
+              namespace: ledgerflow
+            exp_annotations:
+              summary: ledgerflow will exhaust its availability budget before the 30-day window ends
+              description: 0.4% of requests in ledgerflow are failing with 5xx.
+              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowAvailabilityBudgetBurnSlow.md
+
+  - name: a brief error spike that has ended stops paging
+    interval: 1m
+    input_series:
+      - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
+        values: '1x90'
+      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="201"}'
+        values: '0+900x20 18000+1000x70'
+      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="500"}'
+        values: '0+100x20 2000+0x70'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: LedgerflowAvailabilityBudgetBurnFast
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              slo: availability
+              namespace: ledgerflow
+            exp_annotations:
+              summary: ledgerflow is burning its 99.9% availability budget at 6x or more
+              description: 10% of requests in ledgerflow are failing with 5xx.
+              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowAvailabilityBudgetBurnFast.md
+      # The 1h window is still far over budget, but the 5m and 30m windows
+      # are clean, so the page resolves instead of lingering for an hour.
+      - eval_time: 60m
+        alertname: LedgerflowAvailabilityBudgetBurnFast
+        exp_alerts: []
+
+  - name: 20% of requests over 250 ms pages for latency
+    interval: 1m
+    input_series:
+      - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
+        values: '1x30'
+      - series: 'http_request_duration_seconds_count{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="201"}'
+        values: '0+1000x30'
+      - series: 'http_request_duration_seconds_bucket{job="ledgerflow",namespace="ledgerflow",route="/v1/transfers",method="POST",status="201",le="0.25"}'
+        values: '0+800x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: LedgerflowAvailabilityBudgetBurnFast
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: LedgerflowLatencyBudgetBurnFast
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              slo: latency
+              namespace: ledgerflow
+            exp_annotations:
+              summary: ledgerflow is burning its latency budget (99% under 250 ms) at 6x or more
+              description: 20% of requests in ledgerflow take longer than 250 ms.
+              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowLatencyBudgetBurnFast.md
+
+  - name: outbox lag escalates from ticket to page
+    interval: 1m
+    input_series:
+      - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
+        values: '1x60'
+      # 90 s behind for 20 minutes, then stuck and growing by a minute per minute.
+      - series: 'ledgerflow_outbox_lag_seconds{job="ledgerflow",namespace="ledgerflow"}'
+        values: '90x20 120+60x40'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: LedgerflowOutboxLagHigh
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: LedgerflowOutboxLagHigh
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              namespace: ledgerflow
+            exp_annotations:
+              summary: Webhook delivery is running behind
+              description: The oldest undelivered outbox event in ledgerflow is 1m 30s old.
+              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxLagHigh.md
+      - eval_time: 12m
+        alertname: LedgerflowOutboxStalled
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: LedgerflowOutboxStalled
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              namespace: ledgerflow
+            exp_annotations:
+              summary: Webhook delivery has effectively stopped
+              description: The oldest undelivered outbox event in ledgerflow is 21m 0s old.
+              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxStalled.md
+
+  - name: crash looping pod
+    interval: 1m
+    input_series:
+      - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
+        values: '1x40'
+      - series: 'kube_pod_container_status_restarts_total{namespace="ledgerflow",container="ledgerflow",pod="ledgerflow-7d9c8-abcde"}'
+        values: '0x10 1 2 3 4 5 6x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: LedgerflowPodRestarting
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: LedgerflowPodRestarting
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              namespace: ledgerflow
+              container: ledgerflow
+              pod: ledgerflow-7d9c8-abcde
+            exp_annotations:
+              summary: A ledgerflow pod keeps restarting
+              description: ledgerflow-7d9c8-abcde restarted 6 times in the last 30 minutes.
+              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowPodRestarting.md
+
+  - name: no scrape target means the SLO alerts are blind
+    interval: 1m
+    input_series:
+      - series: 'up{job="ledgerflow",namespace="ledgerflow"}'
+        values: '1x5 0x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: LedgerflowMetricsAbsent
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: LedgerflowMetricsAbsent
+        exp_alerts:
+          - exp_labels:
+              severity: page
+            exp_annotations:
+              summary: Prometheus has no healthy ledgerflow target, so the SLO alerts cannot fire
+              runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowMetricsAbsent.md

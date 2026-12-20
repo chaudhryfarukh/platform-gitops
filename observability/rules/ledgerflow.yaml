@@ -1,0 +1,206 @@
+# SLOs for ledgerflow over a 30-day window, alerted with the multi-window,
+# multi-burn-rate scheme from the Google SRE workbook (chapter 5):
+#
+#   severity  long window  short window  burn rate  budget spent when it fires
+#   page      1h           5m            14.4       2%
+#   page      6h           30m           6          5%
+#   ticket    1d           2h            3          10%
+#   ticket    3d           6h            1          10%
+#
+# The short window makes the alert stop soon after the problem does.
+#
+# Availability SLI: share of non-5xx responses, health and metrics endpoints
+# excluded. SLO 99.9%.
+# Latency SLI: share of requests served within 250 ms (needs a 0.25 bucket in
+# http_request_duration_seconds, which the client_golang defaults have). SLO 99%.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ledgerflow
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: ledgerflow
+    app.kubernetes.io/part-of: ledgerflow
+spec:
+  groups:
+    - name: ledgerflow-sli
+      interval: 30s
+      rules:
+        - record: ledgerflow:http_requests:rate5m
+          expr: sum by (namespace) (rate(http_request_duration_seconds_count{job="ledgerflow",route!~"/healthz|/readyz|/metrics"}[5m]))
+        - record: ledgerflow:http_errors:rate5m
+          expr: sum by (namespace) (rate(http_request_duration_seconds_count{job="ledgerflow",route!~"/healthz|/readyz|/metrics",status=~"5.."}[5m]))
+        - record: ledgerflow:http_slow:rate5m
+          expr: |
+            ledgerflow:http_requests:rate5m
+            -
+            sum by (namespace) (rate(http_request_duration_seconds_bucket{job="ledgerflow",route!~"/healthz|/readyz|/metrics",le="0.25"}[5m]))
+
+    # Ratios over each alerting window. Computed from the 5m rates so a 3-day
+    # window does not re-read three days of raw samples every 30 seconds.
+    - name: ledgerflow-slo-windows
+      interval: 1m
+      rules:
+        - record: ledgerflow:http_errors:ratio_rate5m
+          expr: ledgerflow:http_errors:rate5m / ledgerflow:http_requests:rate5m
+        - record: ledgerflow:http_errors:ratio_rate30m
+          expr: sum_over_time(ledgerflow:http_errors:rate5m[30m]) / sum_over_time(ledgerflow:http_requests:rate5m[30m])
+        - record: ledgerflow:http_errors:ratio_rate1h
+          expr: sum_over_time(ledgerflow:http_errors:rate5m[1h]) / sum_over_time(ledgerflow:http_requests:rate5m[1h])
+        - record: ledgerflow:http_errors:ratio_rate2h
+          expr: sum_over_time(ledgerflow:http_errors:rate5m[2h]) / sum_over_time(ledgerflow:http_requests:rate5m[2h])
+        - record: ledgerflow:http_errors:ratio_rate6h
+          expr: sum_over_time(ledgerflow:http_errors:rate5m[6h]) / sum_over_time(ledgerflow:http_requests:rate5m[6h])
+        - record: ledgerflow:http_errors:ratio_rate1d
+          expr: sum_over_time(ledgerflow:http_errors:rate5m[1d]) / sum_over_time(ledgerflow:http_requests:rate5m[1d])
+        - record: ledgerflow:http_errors:ratio_rate3d
+          expr: sum_over_time(ledgerflow:http_errors:rate5m[3d]) / sum_over_time(ledgerflow:http_requests:rate5m[3d])
+        - record: ledgerflow:http_slow:ratio_rate5m
+          expr: ledgerflow:http_slow:rate5m / ledgerflow:http_requests:rate5m
+        - record: ledgerflow:http_slow:ratio_rate30m
+          expr: sum_over_time(ledgerflow:http_slow:rate5m[30m]) / sum_over_time(ledgerflow:http_requests:rate5m[30m])
+        - record: ledgerflow:http_slow:ratio_rate1h
+          expr: sum_over_time(ledgerflow:http_slow:rate5m[1h]) / sum_over_time(ledgerflow:http_requests:rate5m[1h])
+        - record: ledgerflow:http_slow:ratio_rate2h
+          expr: sum_over_time(ledgerflow:http_slow:rate5m[2h]) / sum_over_time(ledgerflow:http_requests:rate5m[2h])
+        - record: ledgerflow:http_slow:ratio_rate6h
+          expr: sum_over_time(ledgerflow:http_slow:rate5m[6h]) / sum_over_time(ledgerflow:http_requests:rate5m[6h])
+        - record: ledgerflow:http_slow:ratio_rate1d
+          expr: sum_over_time(ledgerflow:http_slow:rate5m[1d]) / sum_over_time(ledgerflow:http_requests:rate5m[1d])
+        - record: ledgerflow:http_slow:ratio_rate3d
+          expr: sum_over_time(ledgerflow:http_slow:rate5m[3d]) / sum_over_time(ledgerflow:http_requests:rate5m[3d])
+
+    # Only for the dashboard (budget remaining). Evaluated rarely because each
+    # evaluation reads 30 days of the 5m series.
+    - name: ledgerflow-slo-budget
+      interval: 5m
+      rules:
+        - record: ledgerflow:http_errors:ratio_rate30d
+          expr: sum_over_time(ledgerflow:http_errors:rate5m[30d]) / sum_over_time(ledgerflow:http_requests:rate5m[30d])
+        - record: ledgerflow:http_slow:ratio_rate30d
+          expr: sum_over_time(ledgerflow:http_slow:rate5m[30d]) / sum_over_time(ledgerflow:http_requests:rate5m[30d])
+
+    - name: ledgerflow-slo-alerts
+      rules:
+        - alert: LedgerflowAvailabilityBudgetBurnFast
+          expr: |
+            (
+              ledgerflow:http_errors:ratio_rate1h > (14.4 * 0.001)
+              and
+              ledgerflow:http_errors:ratio_rate5m > (14.4 * 0.001)
+            )
+            or
+            (
+              ledgerflow:http_errors:ratio_rate6h > (6 * 0.001)
+              and
+              ledgerflow:http_errors:ratio_rate30m > (6 * 0.001)
+            )
+          for: 2m
+          labels:
+            severity: page
+            slo: availability
+          annotations:
+            summary: ledgerflow is burning its 99.9% availability budget at 6x or more
+            description: '{{ $value | humanizePercentage }} of requests in {{ $labels.namespace }} are failing with 5xx.'
+            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowAvailabilityBudgetBurnFast.md
+        - alert: LedgerflowAvailabilityBudgetBurnSlow
+          expr: |
+            (
+              ledgerflow:http_errors:ratio_rate1d > (3 * 0.001)
+              and
+              ledgerflow:http_errors:ratio_rate2h > (3 * 0.001)
+            )
+            or
+            (
+              ledgerflow:http_errors:ratio_rate3d > (1 * 0.001)
+              and
+              ledgerflow:http_errors:ratio_rate6h > (1 * 0.001)
+            )
+          for: 15m
+          labels:
+            severity: ticket
+            slo: availability
+          annotations:
+            summary: ledgerflow will exhaust its availability budget before the 30-day window ends
+            description: '{{ $value | humanizePercentage }} of requests in {{ $labels.namespace }} are failing with 5xx.'
+            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowAvailabilityBudgetBurnSlow.md
+        - alert: LedgerflowLatencyBudgetBurnFast
+          expr: |
+            (
+              ledgerflow:http_slow:ratio_rate1h > (14.4 * 0.01)
+              and
+              ledgerflow:http_slow:ratio_rate5m > (14.4 * 0.01)
+            )
+            or
+            (
+              ledgerflow:http_slow:ratio_rate6h > (6 * 0.01)
+              and
+              ledgerflow:http_slow:ratio_rate30m > (6 * 0.01)
+            )
+          for: 2m
+          labels:
+            severity: page
+            slo: latency
+          annotations:
+            summary: ledgerflow is burning its latency budget (99% under 250 ms) at 6x or more
+            description: '{{ $value | humanizePercentage }} of requests in {{ $labels.namespace }} take longer than 250 ms.'
+            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowLatencyBudgetBurnFast.md
+        - alert: LedgerflowLatencyBudgetBurnSlow
+          expr: |
+            (
+              ledgerflow:http_slow:ratio_rate1d > (3 * 0.01)
+              and
+              ledgerflow:http_slow:ratio_rate2h > (3 * 0.01)
+            )
+            or
+            (
+              ledgerflow:http_slow:ratio_rate3d > (1 * 0.01)
+              and
+              ledgerflow:http_slow:ratio_rate6h > (1 * 0.01)
+            )
+          for: 15m
+          labels:
+            severity: ticket
+            slo: latency
+          annotations:
+            summary: ledgerflow will exhaust its latency budget before the 30-day window ends
+            description: '{{ $value | humanizePercentage }} of requests in {{ $labels.namespace }} take longer than 250 ms.'
+            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowLatencyBudgetBurnSlow.md
+
+    - name: ledgerflow-operations
+      rules:
+        # Without this, every SLO alert above is silent when scraping breaks.
+        - alert: LedgerflowMetricsAbsent
+          expr: absent(up{job="ledgerflow"} == 1)
+          for: 10m
+          labels:
+            severity: page
+          annotations:
+            summary: Prometheus has no healthy ledgerflow target, so the SLO alerts cannot fire
+            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowMetricsAbsent.md
+        - alert: LedgerflowOutboxLagHigh
+          expr: max by (namespace) (ledgerflow_outbox_lag_seconds{job="ledgerflow"}) > 60
+          for: 10m
+          labels:
+            severity: ticket
+          annotations:
+            summary: Webhook delivery is running behind
+            description: The oldest undelivered outbox event in {{ $labels.namespace }} is {{ $value | humanizeDuration }} old.
+            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxLagHigh.md
+        - alert: LedgerflowOutboxStalled
+          expr: max by (namespace) (ledgerflow_outbox_lag_seconds{job="ledgerflow"}) > 900
+          for: 5m
+          labels:
+            severity: page
+          annotations:
+            summary: Webhook delivery has effectively stopped
+            description: The oldest undelivered outbox event in {{ $labels.namespace }} is {{ $value | humanizeDuration }} old.
+            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxStalled.md
+        - alert: LedgerflowPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="ledgerflow",container="ledgerflow"}[30m]) > 3
+          labels:
+            severity: ticket
+          annotations:
+            summary: A ledgerflow pod keeps restarting
+            description: '{{ $labels.pod }} restarted {{ $value | printf "%.0f" }} times in the last 30 minutes.'
+            runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowPodRestarting.md
