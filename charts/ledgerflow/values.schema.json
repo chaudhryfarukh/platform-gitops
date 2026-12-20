@@ -363,6 +363,10 @@
         "readOnlyRootFilesystem"
       ]
     },
+    "priorityClassName": {
+      "type": "string",
+      "description": "PriorityClass for server pods and the migration Job; empty for the cluster default."
+    },
     "podDisruptionBudget": {
       "type": "object",
       "properties": {
@@ -397,6 +401,15 @@
           "type": "integer",
           "minimum": 10,
           "maximum": 100
+        }
+      },
+      "additionalProperties": false
+    },
+    "verticalPodAutoscaler": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false

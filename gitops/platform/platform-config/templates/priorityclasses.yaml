@@ -1,0 +1,23 @@
+# Pods without a class run at priority 0. There is no node autoscaler, so on
+# full nodes the scheduler has to choose: these classes let it evict tooling
+# (OpenCost, the VPA recommender, Grafana) to place ledgerflow, and never
+# evict the monitoring that pages and gates canaries to place ledgerflow.
+# Cluster add-ons that sync before this chart (Kyverno, the load balancer
+# controller) use the built-in system-cluster-critical instead.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: platform-critical
+value: 200000
+globalDefault: false
+preemptionPolicy: PreemptLowerPriority
+description: Prometheus and Alertmanager. Alerts and canary analysis stop without them.
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: business-critical
+value: 100000
+globalDefault: false
+preemptionPolicy: PreemptLowerPriority
+description: The ledgerflow API and its migration Job.

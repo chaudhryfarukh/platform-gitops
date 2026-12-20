@@ -120,6 +120,12 @@ securityContext:
   capabilities:
     drop: ["ALL"]
 
+# PriorityClass for the server pods and the migration Job. Empty keeps the
+# cluster default; the EKS clusters use business-critical from
+# gitops/platform/platform-config, so that on full nodes ledgerflow preempts
+# tooling rather than waiting behind it.
+priorityClassName: ""
+
 podDisruptionBudget:
   enabled: true
   maxUnavailable: 1
@@ -129,6 +135,14 @@ autoscaling:
   minReplicas: 2
   maxReplicas: 6
   targetCPUUtilizationPercentage: 70
+
+# A VerticalPodAutoscaler in recommendation-only mode ("Off"): it never
+# evicts pods or rewrites requests, it reports what it would set in
+# .status.recommendation. Needs the VPA CRDs and recommender in the cluster.
+# Auto mode would fight both the HPA, which scales on CPU utilisation of these
+# requests, and Argo CD, which owns them in git.
+verticalPodAutoscaler:
+  enabled: false
 
 topologySpread:
   enabled: true

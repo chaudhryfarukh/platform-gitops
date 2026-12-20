@@ -35,6 +35,8 @@ prometheus:
     serviceMonitorSelectorNilUsesHelmValues: false
     podMonitorSelectorNilUsesHelmValues: false
     ruleSelectorNilUsesHelmValues: false
+    # From platform-config: not preempted by ledgerflow when nodes are full.
+    priorityClassName: platform-critical
     retention: 15d
     retentionSize: 40GB
     resources:
@@ -54,6 +56,7 @@ prometheus:
 
 alertmanager:
   alertmanagerSpec:
+    priorityClassName: platform-critical
     # Created by platform-config from Secrets Manager; mounted under
     # /etc/alertmanager/secrets/alertmanager-receivers/.
     secrets:

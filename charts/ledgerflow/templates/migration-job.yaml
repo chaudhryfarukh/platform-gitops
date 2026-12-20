@@ -38,6 +38,11 @@ spec:
       # pre-install hook runs before the chart's ServiceAccount exists.
       automountServiceAccountToken: false
       enableServiceLinks: false
+      {{- with .Values.priorityClassName }}
+      # A release waits for this Job, so it gets the same claim on a full
+      # cluster as the pods it is about to replace.
+      priorityClassName: {{ . }}
+      {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       {{- with .Values.imagePullSecrets }}

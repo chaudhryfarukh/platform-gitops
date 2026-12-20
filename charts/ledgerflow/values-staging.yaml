@@ -27,6 +27,13 @@ resources:
   limits:
     memory: 384Mi
 
+priorityClassName: business-critical
+
+# Recommendations only; read them with
+#   kubectl -n ledgerflow get vpa ledgerflow -o jsonpath='{.status.recommendation}'
+verticalPodAutoscaler:
+  enabled: true
+
 autoscaling:
   enabled: true
   minReplicas: 2
