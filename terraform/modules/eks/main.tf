@@ -1,11 +1,18 @@
 data "aws_region" "current" {}
 data "aws_caller_identity" "current" {}
 data "aws_partition" "current" {}
+data "aws_default_tags" "current" {}
 
 locals {
   account_id = data.aws_caller_identity.current.account_id
   region     = data.aws_region.current.region
   partition  = data.aws_partition.current.partition
+
+  # Provider default_tags reach resources Terraform creates, but not what
+  # AWS launches on our behalf: instances and volumes from the node groups'
+  # launch template, volumes the EBS CSI driver provisions. Those carry the
+  # same tags explicitly, so cost allocation sees the whole cluster.
+  propagated_tags = merge(data.aws_default_tags.current.tags, var.tags)
 }
 
 # One key for envelope encryption of Kubernetes Secrets and for the control

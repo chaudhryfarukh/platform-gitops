@@ -20,6 +20,9 @@ changes.
   than on the node role for the same reason.
 - The VPC CNI add-on enables the network policy agent; without it the
   chart's NetworkPolicy objects would be accepted and ignored.
+- Instances and root volumes launched by the node groups, and volumes the
+  EBS CSI driver provisions, carry the provider's `default_tags`, which AWS
+  would otherwise not apply to them.
 - Node group `desired_size` is ignored after creation, leaving room for a
   node autoscaler (not yet installed, see the roadmap).
 
