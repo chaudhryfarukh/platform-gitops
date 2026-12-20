@@ -13,6 +13,11 @@ externalSecrets:
   database:
     secretArn: arn:aws:secretsmanager:me-central-1:604197385521:secret:rds!db-b81d4e07-2c6a-4f93-a5e8-7d0c19f3b2a6-Rt4vNw
     host: ledgerflow-prod.cx3nw8pj5ryd.me-central-1.rds.amazonaws.com
+    # 9 replicas at most x 10 = 90 connections plus the migration Job, against
+    # roughly 800 max_connections on db.m6g.large. In ledgerflow's own load
+    # test (one machine, an order of magnitude only) 16 connections per process
+    # committed about 40% more transfers per second than the default 4.
+    poolMaxConns: 10
   webhook:
     secretName: ledgerflow/prod/webhook
 

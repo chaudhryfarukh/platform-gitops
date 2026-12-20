@@ -37,7 +37,22 @@ URLs and a half-configured `externalSecrets` block, so most mistakes fail at
   `nodeTaintsPolicy: Honor` (an unreachable AZ is not counted as a domain).
 - **Inconclusive analysis.** With no canary traffic the queries return an
   empty vector; neither condition matches and the rollout pauses instead of
-  promoting something nobody exercised.
+  promoting something nobody exercised. Probe and scrape routes
+  (`GET /healthz`, `GET /readyz`, `GET /metrics`; ledgerflow labels requests
+  with the mux pattern, method included) are excluded so they cannot make an
+  idle canary look busy and healthy.
+- **Webhook settings come in pairs.** ledgerflow refuses to start with
+  `WEBHOOK_URL` and no `WEBHOOK_SECRET`. The chart sets both only when
+  `config.webhookUrl` is set, and the schema then requires the webhook secret
+  name for External Secrets. With `existingSecret`, the Secret needs a
+  `WEBHOOK_SECRET` key or the pod fails at creation.
+- **Migrations before serve.** `ledgerflow serve` exits if the schema is
+  behind the binary, so a skipped migration shows up as a failed start, never
+  as a half-working pod. `migrate` takes a Postgres advisory lock, so a
+  re-run Job or a manual run alongside it is safe.
+- **Connection pool.** `externalSecrets.database.poolMaxConns` becomes
+  `pool_max_conns` in `DATABASE_URL`. Keep HPA `maxReplicas` times this well
+  under the RDS instance's `max_connections`.
 
 ## Values
 

@@ -63,8 +63,8 @@
         },
         "webhookUrl": {
           "type": "string",
-          "pattern": "^(https://.+)?$",
-          "description": "Outbound webhook target. HTTPS only; empty disables delivery."
+          "pattern": "^(https://[^/?#\\s]+([/?#]\\S*)?)?$",
+          "description": "Outbound webhook target, an absolute https URL. ledgerflow also accepts http, but the NetworkPolicy only opens 443 and events carry payment data. Empty: events go to the log and WEBHOOK_URL/WEBHOOK_SECRET are not set."
         }
       },
       "additionalProperties": false
@@ -117,6 +117,12 @@
                 "verify-full"
               ],
               "description": "disable and prefer are not allowed: RDS enforces TLS (rds.force_ssl)."
+            },
+            "poolMaxConns": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Appended to DATABASE_URL as pool_max_conns. 0 keeps the ledgerflow default, max(4, CPUs on the node)."
             }
           },
           "additionalProperties": false
@@ -150,13 +156,6 @@
                 "minLength": 1
               },
               "host": {
-                "minLength": 1
-              }
-            }
-          },
-          "webhook": {
-            "properties": {
-              "secretName": {
                 "minLength": 1
               }
             }
@@ -538,5 +537,58 @@
   "required": [
     "image",
     "resources"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "config": {
+            "properties": {
+              "webhookUrl": {
+                "minLength": 1
+              }
+            },
+            "required": [
+              "webhookUrl"
+            ]
+          },
+          "externalSecrets": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          }
+        },
+        "required": [
+          "config",
+          "externalSecrets"
+        ]
+      },
+      "then": {
+        "properties": {
+          "externalSecrets": {
+            "properties": {
+              "webhook": {
+                "properties": {
+                  "secretName": {
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "secretName"
+                ]
+              }
+            },
+            "required": [
+              "webhook"
+            ]
+          }
+        }
+      }
+    }
   ]
 }
