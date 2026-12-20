@@ -1,0 +1,188 @@
+# Architecture
+
+This repository runs one Go service, ledgerflow, on AWS: a ledger API that
+records transfers in PostgreSQL and delivers webhooks from an outbox table.
+Staging and prod have the same shape and differ only in size, redundancy and
+how much of the network is reachable from outside.
+
+## Infrastructure
+
+Each environment lives in its own AWS account (staging `318745902163`, prod
+`604197385521`) in `me-central-1`, built by `terraform/environments/<env>`
+from the modules in `terraform/modules`. Account IDs, ARNs and the
+`ledgerflow.example.com` domain in this repository are illustrative; see the
+top-level README for where to change them.
+
+```mermaid
+flowchart TB
+  dev["Engineers via SSO and VPN"]
+  gh["GitHub: platform-gitops and ledgerflow repos"]
+  ghcr["GHCR: signed images and SBOM attestations"]
+  receivers["Webhook receivers"]
+
+  subgraph aws["AWS account per environment, me-central-1"]
+    direction TB
+    cp["EKS control plane, private endpoint in prod"]
+    sm["Secrets Manager"]
+    kms["KMS keys: EKS secrets, RDS, Secrets Manager, flow logs"]
+    cw["CloudWatch Logs: control plane, RDS, VPC flow logs"]
+
+    subgraph vpc["VPC 10.40.0.0/16 prod, 10.30.0.0/16 staging"]
+      direction TB
+      subgraph public["Public subnets, one /24 per AZ"]
+        nat["NAT gateway per AZ, one in staging"]
+      end
+      subgraph private["Private subnets, one /19 per AZ"]
+        alb["Internal ALB from the AWS Load Balancer Controller"]
+        subgraph eks["EKS managed node group across 3 AZs"]
+          app["ledgerflow Rollout: stable and canary ReplicaSets"]
+          job["Migration Job, one per release"]
+          argo["Argo CD and Argo Rollouts"]
+          eso["External Secrets Operator"]
+          prom["Prometheus, Alertmanager, Grafana"]
+        end
+      end
+      subgraph db["Database subnets, one /24 per AZ, no internet route"]
+        rds[("RDS PostgreSQL 16, Multi-AZ in prod")]
+      end
+    end
+  end
+
+  dev -->|api.ledgerflow.example.com| alb
+  dev -->|kubectl via access entries| cp
+  alb -->|weighted target groups| app
+  app -->|TLS 5432| rds
+  job -->|TLS 5432| rds
+  app -->|HTTPS| nat
+  nat --> receivers
+  eso -->|IRSA: GetSecretValue| sm
+  sm -.-> kms
+  rds -.-> kms
+  argo -->|pulls manifests| gh
+  eks -->|pulls images| ghcr
+  prom -->|scrapes /metrics| app
+  argo -->|analysis queries| prom
+  cp --> eks
+  vpc -.-> cw
+```
+
+### Network
+
+| Tier | Prod CIDRs | Default route | Holds |
+| --- | --- | --- | --- |
+| public | `10.40.128.0/24`, `10.40.129.0/24`, `10.40.130.0/24` | internet gateway | NAT gateways only; nothing in the cluster is internet-facing |
+| private | `10.40.0.0/19`, `10.40.32.0/19`, `10.40.64.0/19` | NAT in the same AZ | nodes, pods (VPC CNI with prefix delegation), the internal ALB |
+| database | `10.40.144.0/24`, `10.40.145.0/24`, `10.40.146.0/24` | none | RDS primary and standby |
+
+Staging uses the same layout in `10.30.0.0/16`. The two ranges do not overlap,
+so the VPCs can be peered or attached to a transit gateway later without
+renumbering.
+
+The private subnets are /19s because the VPC CNI gives every pod a VPC
+address, and prefix delegation reserves /28 blocks per node, which uses
+addresses faster than the pod count suggests. The database subnets have no
+default route at all, so a misconfigured security group still cannot make RDS
+reach the internet.
+
+An S3 gateway endpoint keeps S3 traffic (image layers from S3-backed
+registries, Terraform state) off the NAT gateways at no charge. Interface
+endpoints for ECR, STS, Secrets Manager and CloudWatch were left out on cost;
+see [ADR 0005](adr/0005-cost.md).
+
+### Identity
+
+Nothing in the cluster holds a long-lived AWS key. Every AWS call from a pod
+goes through IRSA, and every role trusts exactly one service account.
+
+| Role | Assumed by | Allowed |
+| --- | --- | --- |
+| `ledgerflow-<env>-app-secrets` | `ledgerflow/ledgerflow-secrets`, used only by the namespaced `SecretStore` | read the RDS master secret and `ledgerflow/<env>/webhook`; decrypt through Secrets Manager only |
+| `ledgerflow-<env>-platform-secrets` | `external-secrets/platform-secrets` | read `platform/<env>/*` (Grafana admin, Alertmanager receivers) |
+| `ledgerflow-<env>-aws-load-balancer-controller` | `kube-system/aws-load-balancer-controller` | the upstream controller policy, pinned to the chart version |
+| VPC CNI and EBS CSI roles | their add-on service accounts | AWS managed policies |
+| `platform-gitops-plan` | GitHub OIDC, `pull_request` events on this repository | read-only plus state locking; secret values explicitly denied |
+| `platform-gitops-apply` | GitHub OIDC, jobs in the `staging` or `prod` GitHub environment | administrator, gated by the environment's required reviewers |
+
+The ledgerflow pods run under a service account with no IAM role and no
+mounted token. People reach the API server through EKS access entries for
+their SSO permission set; the cluster creator gets no implicit admin.
+
+## Delivery
+
+```mermaid
+flowchart LR
+  tag["Tag push in ledgerflow"] --> build["build-sign-image.yml: buildx, syft, cosign"]
+  build --> ghcr["Image digest in GHCR"]
+  build --> prS["PR: envs/staging/ledgerflow.yaml"]
+  prS -->|merge| argoS["Argo CD, staging"]
+  argoS --> migS["Migration Job"] --> canS["Canary 25% then 50%"]
+  canS -->|promote workflow| prP["PR: envs/prod/ledgerflow.yaml, same digest"]
+  prP -->|CODEOWNERS review| argoP["Argo CD, prod"]
+  argoP --> migP["Migration Job"] --> canP["Canary 5%, 20%, 50%"]
+```
+
+Each cluster runs its own Argo CD, which reconciles everything in it from this
+repository: add-ons, the ledgerflow chart, alert rules and dashboards. CI never
+holds cluster credentials. Sync-wave order, promotion and rollback are in
+[gitops/README.md](../gitops/README.md).
+
+Infrastructure changes follow the same review path: `terraform.yml` posts a
+plan per environment as a PR comment using the read-only role, then after
+merge applies to staging and waits for approval on the `prod` environment.
+
+## Runtime behaviour
+
+**Rollout.** ledgerflow runs as an Argo Rollouts `Rollout`. The ALB has
+weighted target groups for the stable and canary Services, so a 5% step sends
+5% of requests whatever the replica counts are. An `AnalysisRun` queries
+Prometheus from the first step: 5xx ratio and p95 latency for pods of the
+canary's pod-template hash only. A failed measurement aborts the rollout; an
+empty result counts as inconclusive, which pauses it rather than promoting.
+
+**Scaling and disruption.** The HPA scales on CPU, 3 to 9 replicas in prod and
+2 to 4 in staging. Pods spread across zones with `DoNotSchedule`, and a PDB
+lets node drains and EKS upgrades take one pod at a time. A `preStop` sleep
+keeps each pod serving until the ALB has deregistered it.
+
+**Isolation.** The namespace enforces the `restricted` Pod Security Standard.
+A default-deny NetworkPolicy allows ingress from the VPC (the ALB) and the
+monitoring namespace, and egress to DNS, the database subnets on 5432, and
+port 443 outside private address space for the webhook receivers. The VPC CNI
+enforces NetworkPolicy itself; no separate policy engine runs.
+
+**Secrets.** ESO renders the RDS-managed master secret into `DATABASE_URL` and
+refreshes it every five minutes; Reloader restarts the Rollout when the Secret
+changes. See [ADR 0003](adr/0003-secrets.md).
+
+**Observability.** kube-prometheus-stack scrapes ledgerflow through a
+ServiceMonitor. Multi-window burn-rate alerts cover a 99.9% availability SLO
+and a "99% of requests under 250 ms" latency SLO, plus outbox lag, restarts
+and missing metrics. Every alert links to a runbook in
+`observability/runbooks/`.
+
+## Failure modes
+
+| Failure | What happens |
+| --- | --- |
+| One AZ lost | Nodes, NAT and pods in the other two keep serving; RDS fails over to the standby (prod); the ALB stops routing to the lost AZ |
+| Bad release | Canary analysis aborts within one interval of a threshold being crossed; at most the current canary weight of traffic saw it |
+| Failed migration | The sync fails at wave -1; the Rollout is untouched and the running version keeps serving |
+| Secrets Manager unreachable | ESO keeps the existing Kubernetes Secret; running and new pods are unaffected until a rotation |
+| Argo CD down | Nothing in the cluster changes and workloads keep running; deployments wait |
+| Prometheus down | Canary analysis gets no data and pauses; `LedgerflowMetricsAbsent` pages if any replica can still evaluate it |
+| Region lost | Not covered by this repository; see "Region" below |
+
+## Region
+
+`me-central-1` keeps ledger data in the Gulf, close to the customers the
+service is built for, with three AZs for the zone spread and Multi-AZ RDS.
+It is an opt-in region, so each account has to enable it before bootstrap.
+
+`eu-west-2` is the documented alternative and the intended disaster-recovery
+target. Nothing in this repository is region-specific beyond the values in
+`terraform.tfvars`, the backend blocks and the per-environment chart values,
+so a second region is a new environment directory plus a cluster entry in
+`gitops/`. Cross-region recovery itself (RDS automated backup replication or
+a cross-region read replica, a standby cluster) is on the roadmap, not built.
+Copying ledger data out of the Gulf may conflict with residency rules that
+apply to it; confirm that before turning replication on.
