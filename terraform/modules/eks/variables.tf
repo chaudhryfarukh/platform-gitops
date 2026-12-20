@@ -1,0 +1,73 @@
+variable "name" {
+  description = "Cluster name."
+  type        = string
+}
+
+variable "kubernetes_version" {
+  description = "EKS control plane version. Node groups follow it."
+  type        = string
+}
+
+variable "subnet_ids" {
+  description = "Private subnets for the control plane ENIs and the node groups."
+  type        = list(string)
+}
+
+variable "endpoint_public_access" {
+  description = "Expose the API server endpoint publicly (restricted by public_access_cidrs). The private endpoint is always on."
+  type        = bool
+  default     = false
+}
+
+variable "public_access_cidrs" {
+  description = "CIDRs allowed to reach the public API endpoint. Ignored when endpoint_public_access is false."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = !contains(var.public_access_cidrs, "0.0.0.0/0")
+    error_message = "Do not open the API server to the whole internet; list VPN or office egress CIDRs."
+  }
+}
+
+variable "admin_role_arns" {
+  description = "IAM roles (SSO permission sets, break-glass) granted cluster-admin through EKS access entries."
+  type        = list(string)
+  default     = []
+}
+
+variable "node_groups" {
+  description = "Managed node groups keyed by name."
+  type = map(object({
+    instance_types = list(string)
+    capacity_type  = optional(string, "ON_DEMAND")
+    min_size       = number
+    max_size       = number
+    desired_size   = number
+    disk_size_gb   = optional(number, 50)
+    labels         = optional(map(string), {})
+  }))
+
+  validation {
+    condition     = alltrue([for ng in values(var.node_groups) : contains(["ON_DEMAND", "SPOT"], ng.capacity_type)])
+    error_message = "capacity_type must be ON_DEMAND or SPOT."
+  }
+}
+
+variable "log_retention_days" {
+  description = "Retention for control plane logs."
+  type        = number
+  default     = 365
+}
+
+variable "deletion_protection" {
+  description = "Block cluster deletion at the API level."
+  type        = bool
+  default     = true
+}
+
+variable "tags" {
+  description = "Extra tags for resources in this module."
+  type        = map(string)
+  default     = {}
+}
