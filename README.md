@@ -118,7 +118,10 @@ pre-created Secret; Rollouts, External Secrets and the ALB are EKS-only.
 1. Enable `me-central-1` in both accounts and run
    [`terraform/bootstrap`](terraform/bootstrap) once per account.
 2. Create the `staging` and `prod` GitHub environments with required
-   reviewers. Merging to `main` then plans and applies through
+   reviewers, and set the repository variable `TERRAFORM_AWS_ENABLED` to
+   `true`. Until then the AWS plan and apply jobs are skipped, so a fork or a
+   fresh clone has green CI without an AWS account. With the variable set,
+   merging to `main` plans and applies through
    `.github/workflows/terraform.yml`.
 3. Copy the `terraform output` values into `gitops/root/values-<env>.yaml`
    and `charts/ledgerflow/values-<env>.yaml`, set the webhook secret in
