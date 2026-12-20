@@ -27,7 +27,7 @@ help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-16s %s\n", $$1, $$2}'
 
 .PHONY: verify
-verify: terraform chart rules lint ## Run every check that needs no cloud credentials
+verify: terraform chart policies rules lint ## Run every check that needs no cloud credentials
 
 # --- Terraform --------------------------------------------------------------
 
@@ -84,6 +84,7 @@ manifests: ## Render all in-repo charts and kustomizations into build/manifests
 	@for f in gitops/bootstrap/*.yaml; do cp $$f $(MANIFESTS)/bootstrap-$$(basename $$f); done
 	@cp local/postgres.yaml $(MANIFESTS)/local-postgres.yaml
 	@$(KUSTOMIZE) observability > $(MANIFESTS)/observability.yaml
+	@$(KUSTOMIZE) policies > $(MANIFESTS)/policies.yaml
 	@ls $(MANIFESTS)
 
 kubeconform: ## Validate build/manifests against Kubernetes and CRD schemas
@@ -92,6 +93,28 @@ kubeconform: ## Validate build/manifests against Kubernetes and CRD schemas
 
 addons: ## Render upstream add-on charts with our values (needs the Helm repos)
 	@for e in $(ENVS); do K8S_VERSION=$(K8S_VERSION) PYTHON=$(PYTHON) scripts/render-addons.sh $$e; done
+
+# --- Admission policies -----------------------------------------------------
+
+POLICIES := $(filter-out policies/kustomization.yaml,$(wildcard policies/*.yaml))
+# The signature policy needs ghcr.io and Rekor for a pinned image; its offline
+# paths are covered by the unit tests instead.
+OFFLINE_POLICIES := $(filter-out policies/verify-image-signatures.yaml,$(POLICIES))
+
+.PHONY: policies policies-test policies-check
+policies: policies-test policies-check ## Unit-test the Kyverno policies, then run them on the rendered chart
+
+policies-test: ## kyverno test against the fixtures in policies/tests
+	kyverno test policies/tests --remove-color
+
+# One file at a time: the CLI loads its resources into one fake cluster, and
+# staging and prod renders share object names.
+policies-check: manifests ## Every rendered ledgerflow manifest must pass the policies
+	@for f in $(MANIFESTS)/ledgerflow-*.yaml; do \
+	  echo "== $$f"; \
+	  kyverno apply $(OFFLINE_POLICIES) --resource $$f --remove-color \
+	    --crd-paths policies/tests/crds/rollout.yaml -f policies/tests/namespaces.yaml; \
+	done
 
 # --- Observability ----------------------------------------------------------
 

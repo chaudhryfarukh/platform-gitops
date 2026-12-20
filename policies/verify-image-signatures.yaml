@@ -1,0 +1,74 @@
+# Images from ghcr.io/chaudhryfarukh run in policed namespaces only if they
+# are pinned by digest, signed keylessly by this repository's reusable
+# build-sign-image workflow (from main or a release tag, never a branch), and
+# carry a signed SPDX SBOM attestation from the same workflow run. Other
+# registries are not matched: upstream add-on images are pinned by chart
+# version and checked by disallow-latest-tag.
+#
+# Fails closed. It checks pod templates when a controller is applied, so a
+# Kyverno outage blocks deploys into these namespaces but never pod creation:
+# scale-out, rescheduling and node rotation keep working.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-image-signatures
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  webhookConfiguration:
+    # Signature and Rekor lookups go to ghcr.io and the Sigstore public good
+    # instance; cached after the first lookup of a digest.
+    timeoutSeconds: 15
+  autogen:
+    podControllers:
+      controllers: []
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        platform-gitops/workload-policies: enforced
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets, daemonsets]
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [jobs, cronjobs]
+      - apiGroups: [argoproj.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [rollouts]
+  matchImageReferences:
+    - glob: ghcr.io/chaudhryfarukh/*
+  # Image extractors cannot see variables, hence the bind.
+  images:
+    - name: workload
+      expression: >-
+        cel.bind(spec,
+          object.kind == 'CronJob' ? object.spec.jobTemplate.spec.template.spec : object.spec.template.spec,
+          (spec.containers + spec.?initContainers.orValue([])).map(c, c.image))
+  validationConfigurations:
+    verifyDigest: true
+    required: true
+    # The chart already pins digests; rewriting tags here would make Argo CD
+    # report every synced workload as drifted.
+    mutateDigest: false
+  attestors:
+    - name: buildSignImage
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subjectRegExp: ^https://github\.com/chaudhryfarukh/platform-gitops/\.github/workflows/build-sign-image\.yml@refs/(heads/main|tags/v[0-9.]+)$
+  attestations:
+    - name: sbom
+      intoto:
+        type: https://spdx.dev/Document
+  validations:
+    - expression: >-
+        images.workload.map(i, verifyImageSignatures(i, [attestors.buildSignImage])).all(n, n > 0)
+      message: image is not signed by platform-gitops' build-sign-image workflow
+    - expression: >-
+        images.workload.map(i, verifyAttestationSignatures(i, attestations.sbom, [attestors.buildSignImage])).all(n, n > 0)
+      message: image has no SPDX SBOM attestation signed by the same workflow

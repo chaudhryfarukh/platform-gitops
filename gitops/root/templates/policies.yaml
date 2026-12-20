@@ -1,0 +1,24 @@
+# Kyverno policies from /policies. Wave -4: Kyverno (-5) has installed the
+# policy CRDs by then, and the policies are in place before anything they
+# police is synced.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: policies
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-4"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  destination:
+    {{- include "root.destination" "kyverno" | nindent 4 }}
+  source:
+    repoURL: {{ .Values.repoURL }}
+    targetRevision: {{ .Values.targetRevision }}
+    path: policies
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

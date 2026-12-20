@@ -1,0 +1,36 @@
+# Long-running containers in policed namespaces declare readiness and
+# liveness probes. Without readiness, a pod receives traffic before it can
+# serve and keeps receiving it while its database is gone; without liveness, a
+# wedged process is never restarted.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-probes
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  autogen:
+    podControllers:
+      controllers: []
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        platform-gitops/workload-policies: enforced
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets, daemonsets]
+      - apiGroups: [argoproj.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [rollouts]
+  variables:
+    - name: missing
+      expression: >-
+        object.spec.template.spec.containers.filter(c,
+          !has(c.readinessProbe) || !has(c.livenessProbe)).map(c, c.name)
+  validations:
+    - expression: size(variables.missing) == 0
+      messageExpression: >-
+        'containers need a readinessProbe and a livenessProbe: ' + variables.missing.join(', ')

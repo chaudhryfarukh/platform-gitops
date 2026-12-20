@@ -1,0 +1,49 @@
+# Every workload in the cluster names an image version. ":latest", or no tag
+# at all, means two pods of one ReplicaSet can run different code and a
+# rollback cannot bring back what ran before.
+#
+# Cluster-wide, so it fails open: if Kyverno is unavailable the request goes
+# through rather than blocking every add-on in the cluster.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-latest-tag
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  # Pod templates are checked in the controllers listed below, not in pods:
+  # see policies/README.md.
+  autogen:
+    podControllers:
+      controllers: []
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets, daemonsets]
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [jobs, cronjobs]
+      - apiGroups: [argoproj.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [rollouts]
+  variables:
+    - name: podSpec
+      expression: >-
+        object.kind == 'CronJob' ? object.spec.jobTemplate.spec.template.spec : object.spec.template.spec
+    - name: images
+      expression: >-
+        (variables.podSpec.containers + variables.podSpec.?initContainers.orValue([])).map(c, c.image)
+    # A digest pins the image whatever the tag says. Otherwise the last path
+    # segment needs a tag (a registry port does not count) other than latest.
+    - name: unpinned
+      expression: >-
+        variables.images.filter(i,
+          !i.contains('@sha256:') && (!i.matches(':[^:/]+$') || i.endsWith(':latest')))
+  validations:
+    - expression: size(variables.unpinned) == 0
+      messageExpression: >-
+        'images need a version tag or a digest: ' + variables.unpinned.join(', ')

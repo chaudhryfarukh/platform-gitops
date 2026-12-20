@@ -72,6 +72,7 @@ picture, including subnets, IAM roles and failure modes, is in
 | [`charts/ledgerflow`](charts/ledgerflow) | the service chart: Deployment or Rollout, ExternalSecret, migration Job, PDB, HPA, NetworkPolicy, ServiceMonitor |
 | [`gitops`](gitops) | Argo CD app of apps, pinned add-on versions and values, image tag per environment |
 | [`observability`](observability) | PrometheusRule with burn-rate alerts, promtool tests, Grafana dashboard, runbooks |
+| [`policies`](policies) | Kyverno admission policies (image tags and signatures, probes, resources, non-root) with CLI tests |
 | [`.github/workflows`](.github/workflows) | infra CI with plan comments, chart CI, reusable build-and-sign, promotion |
 | [`local`](local) | kind cluster, throwaway PostgreSQL, values for a laptop |
 | [`docs`](docs) | architecture and decision records |
@@ -88,11 +89,11 @@ make verify
 ```
 
 That needs Terraform 1.10 or newer, tflint, terraform-docs, checkov, Helm 3,
-kubeconform, kustomize, promtool, Python 3 with PyYAML, yamllint and
-actionlint on the `PATH`, plus network access to the Terraform registry and
+kubeconform, kustomize, the kyverno CLI, promtool, Python 3 with PyYAML,
+yamllint and actionlint on the `PATH`, plus network access to the Terraform registry and
 GitHub for providers and CRD schemas. `make help` lists the individual
-targets; `make terraform`, `make chart` and `make rules-test` run one area
-each.
+targets; `make terraform`, `make chart`, `make policies` and
+`make rules-test` run one area each.
 
 ### Run ledgerflow on kind
 
@@ -162,6 +163,12 @@ thresholds. Rollback is reverting the PR. Details:
 - **Canary traffic split at the ALB.** Weighted target groups make a 5% step
   mean 5% of requests regardless of replica counts. The analysis filters on
   the canary's pod-template hash, so stable pods cannot mask a bad canary.
+- **Admission policies check pod templates, not pods.** Kyverno rejects a
+  Rollout or Job whose template breaks a rule, so the Argo CD sync fails with
+  the reason. Pod creation never goes through Kyverno, which keeps scale-out
+  and node rotation independent of it even though the signature check fails
+  closed. The same policies run in CI against the rendered chart.
+  [policies/README.md](policies/README.md)
 - **Analysis with no data pauses.** A canary that received no traffic is
   inconclusive, not healthy.
 - **Burn-rate alerts over threshold alerts.** Pages track how fast the error
@@ -193,8 +200,9 @@ thresholds. Rollback is reverting the PR. Details:
   ESO refresh interval (five minutes) plus a pod restart.
 - There is no node autoscaler. The HPA can only scale into existing node
   capacity; the node groups are sized by hand.
-- Image signatures are produced and verified in CI but not enforced at
-  admission; the cluster will run an unsigned image if one is referenced.
+- Image signature verification depends on GHCR and the public Sigstore
+  instance being reachable from the cluster. While they are not, deploys of
+  new ledgerflow digests are rejected; running pods are unaffected.
 - `ct install` is not run in CI: it needs a published image and the Rollouts,
   ESO and Prometheus Operator CRDs. Rendering plus kubeconform covers schemas,
   not runtime behaviour.
@@ -208,8 +216,6 @@ thresholds. Rollback is reverting the PR. Details:
 ## Roadmap
 
 - Karpenter for node provisioning and Spot diversification.
-- Enforce cosign signatures at admission (Kyverno or the Sigstore policy
-  controller), with the signer identity from the reusable workflow.
 - A least-privilege database role for the application, using IAM
   authentication, and `sslmode=verify-full` with the RDS CA bundle.
 - Renovate for chart and image versions alongside Dependabot for actions.

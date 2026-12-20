@@ -1,0 +1,239 @@
+# Fixtures for kyverno-test.yaml. "compliant" is shaped like the ledgerflow
+# Rollout; every other object breaks exactly one rule. Images outside
+# ghcr.io/chaudhryfarukh keep the signature policy offline.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: compliant
+  namespace: ledgerflow
+spec:
+  template:
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      initContainers:
+        - name: wait
+          # A digest alone pins the image.
+          image: registry.example.com/tools/wait@sha256:2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 32Mi}
+      containers:
+        - name: app
+          image: registry.example.com/team/app:1.4.2@sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+          readinessProbe: {httpGet: {path: /readyz, port: 8080}}
+          livenessProbe: {httpGet: {path: /healthz, port: 8080}}
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {memory: 512Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: latest-tag
+  namespace: scratch
+spec:
+  selector: {matchLabels: {app: latest-tag}}
+  template:
+    metadata: {labels: {app: latest-tag}}
+    spec:
+      containers:
+        - name: app
+          image: registry.example.com/team/app:latest
+---
+# A registry port is not a tag: this is still :latest.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: untagged-init
+  namespace: scratch
+spec:
+  serviceName: untagged-init
+  selector: {matchLabels: {app: untagged-init}}
+  template:
+    metadata: {labels: {app: untagged-init}}
+    spec:
+      initContainers:
+        - name: init
+          image: registry.example.com:5000/tools/init
+      containers:
+        - name: app
+          image: registry.example.com/team/app:1.4.2
+---
+# Outside a policed namespace only the cluster-wide tag rule applies.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: unpoliced
+  namespace: scratch
+spec:
+  selector: {matchLabels: {app: unpoliced}}
+  template:
+    metadata: {labels: {app: unpoliced}}
+    spec:
+      containers:
+        - name: app
+          image: registry.example.com/team/app:1.4.2
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: no-readiness
+  namespace: ledgerflow
+spec:
+  selector: {matchLabels: {app: no-readiness}}
+  template:
+    metadata: {labels: {app: no-readiness}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: app
+          image: registry.example.com/team/app:1.4.2
+          livenessProbe: {httpGet: {path: /healthz, port: 8080}}
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {memory: 128Mi}
+---
+# Jobs need resources and a non-root user but no probes.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: ledgerflow
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: migrate
+          image: registry.example.com/team/app:1.4.2
+          args: [migrate]
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: no-memory-limit
+  namespace: ledgerflow
+spec:
+  selector: {matchLabels: {app: no-memory-limit}}
+  template:
+    metadata: {labels: {app: no-memory-limit}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: app
+          image: registry.example.com/team/app:1.4.2
+          readinessProbe: {httpGet: {path: /readyz, port: 8080}}
+          livenessProbe: {httpGet: {path: /healthz, port: 8080}}
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: init-without-requests
+  namespace: ledgerflow
+spec:
+  schedule: "0 3 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext: {runAsNonRoot: true}
+          initContainers:
+            - name: init
+              image: registry.example.com/tools/init:2.0.1
+          containers:
+            - name: report
+              image: registry.example.com/team/app:1.4.2
+              resources:
+                requests: {cpu: 100m, memory: 64Mi}
+                limits: {memory: 128Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uid-zero
+  namespace: ledgerflow
+spec:
+  selector: {matchLabels: {app: uid-zero}}
+  template:
+    metadata: {labels: {app: uid-zero}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: app
+          image: registry.example.com/team/app:1.4.2
+          securityContext: {runAsUser: 0}
+          readinessProbe: {httpGet: {path: /readyz, port: 8080}}
+          livenessProbe: {httpGet: {path: /healthz, port: 8080}}
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {memory: 128Mi}
+---
+# The container's runAsNonRoot overrides the pod's.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: container-allows-root
+  namespace: ledgerflow
+spec:
+  selector: {matchLabels: {app: container-allows-root}}
+  template:
+    metadata: {labels: {app: container-allows-root}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: app
+          image: registry.example.com/team/app:1.4.2
+          securityContext: {runAsNonRoot: false}
+          readinessProbe: {httpGet: {path: /readyz, port: 8080}}
+          livenessProbe: {httpGet: {path: /healthz, port: 8080}}
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: non-root-per-container
+  namespace: ledgerflow
+spec:
+  selector: {matchLabels: {app: non-root-per-container}}
+  template:
+    metadata: {labels: {app: non-root-per-container}}
+    spec:
+      containers:
+        - name: app
+          image: registry.example.com/team/app:1.4.2
+          securityContext: {runAsNonRoot: true, runAsUser: 10001}
+          readinessProbe: {httpGet: {path: /readyz, port: 8080}}
+          livenessProbe: {httpGet: {path: /healthz, port: 8080}}
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {memory: 128Mi}
+---
+# Our registry, but referenced by tag: rejected before any registry lookup.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: ledgerflow-by-tag
+  namespace: ledgerflow
+spec:
+  template:
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: ledgerflow
+          image: ghcr.io/chaudhryfarukh/ledgerflow:0.1.0
+          readinessProbe: {httpGet: {path: /readyz, port: 8080}}
+          livenessProbe: {httpGet: {path: /healthz, port: 8080}}
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {memory: 128Mi}
