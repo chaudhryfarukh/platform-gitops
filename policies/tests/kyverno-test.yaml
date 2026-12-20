@@ -35,6 +35,11 @@ results:
     kind: Deployment
     resources: [unpoliced, no-readiness]
     result: pass
+  - policy: disallow-latest-tag
+    isValidatingPolicy: true
+    kind: Job
+    resources: [migrate]
+    result: pass
 
   # require-probes, policed namespaces, long-running controllers only
   - policy: require-probes
@@ -90,6 +95,11 @@ results:
     isValidatingPolicy: true
     kind: Deployment
     resources: [non-root-per-container]
+    result: pass
+  - policy: require-run-as-non-root
+    isValidatingPolicy: true
+    kind: Job
+    resources: [migrate]
     result: pass
   - policy: require-run-as-non-root
     isValidatingPolicy: true
