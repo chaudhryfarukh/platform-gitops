@@ -1,0 +1,62 @@
+name: terraform-apply
+
+# Called from terraform.yml after a merge to main, once per environment. The
+# job runs in the GitHub environment of the same name, which has required
+# reviewers and a main-only branch rule; the AWS apply role trusts nothing else.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      account-id:
+        type: string
+        required: true
+      terraform-version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  apply:
+    name: apply (${{ inputs.environment }})
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: terraform-apply-${{ inputs.environment }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: terraform/environments/${{ inputs.environment }}
+    env:
+      TF_IN_AUTOMATION: "1"
+      TF_INPUT: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ inputs.account-id }}:role/platform-gitops-apply
+          role-session-name: apply-${{ inputs.environment }}-${{ github.run_id }}
+          aws-region: us-east-1
+          allowed-account-ids: ${{ inputs.account-id }}
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ inputs.terraform-version }}
+          terraform_wrapper: false
+
+      - run: terraform init -lockfile=readonly
+
+      # Plan and apply in the same job from the same saved plan, so what is
+      # applied is exactly what this log shows.
+      - run: terraform plan -lock-timeout=5m -out=tfplan
+      - run: terraform apply -lock-timeout=5m tfplan
