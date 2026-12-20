@@ -1,0 +1,21 @@
+# cert-manager issues the webhook serving certificates for the load balancer
+# controller, External Secrets and the Prometheus Operator. Public TLS for the
+# ALB comes from ACM, not from here: an ALB cannot use a Kubernetes Secret.
+crds:
+  enabled: true
+  # Uninstalling the chart must not delete every Certificate in the cluster.
+  keep: true
+
+replicaCount: 2
+podDisruptionBudget:
+  enabled: true
+
+webhook:
+  replicaCount: 2
+  podDisruptionBudget:
+    enabled: true
+
+prometheus:
+  enabled: true
+  servicemonitor:
+    enabled: true

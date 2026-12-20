@@ -1,0 +1,22 @@
+installCRDs: true
+
+# Two replicas, one active.
+replicaCount: 2
+leaderElect: true
+podDisruptionBudget:
+  enabled: true
+
+# Webhook certificate from cert-manager instead of ESO's own cert controller.
+webhook:
+  certManager:
+    enabled: true
+certController:
+  create: false
+
+# PushSecret writes from the cluster into Secrets Manager. Nothing here needs
+# that direction, so the controller does not run it.
+processPushSecret: false
+processClusterPushSecret: false
+
+serviceMonitor:
+  enabled: true

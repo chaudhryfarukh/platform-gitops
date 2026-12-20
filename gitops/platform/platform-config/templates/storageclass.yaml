@@ -1,0 +1,14 @@
+# gp3 is cheaper than gp2 per GB and has baseline IOPS independent of size.
+# Not marked default: EKS ships gp2 as default and two defaults are ambiguous;
+# workloads that care name this class explicitly.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: gp3
+provisioner: ebs.csi.aws.com
+parameters:
+  type: gp3
+  encrypted: "true"
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true
+reclaimPolicy: Retain
