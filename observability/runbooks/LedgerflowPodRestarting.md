@@ -20,9 +20,14 @@ kubectl -n ledgerflow logs <pod> --previous       # output of the crashed contai
 - **Liveness probe failures**: the process is alive but `/healthz` is not
   answering within 2 seconds, typically a blocked event loop or GC pressure.
   Do not raise the timeout before understanding why.
-- **Exit code 1 at start**: configuration. A missing `DATABASE_URL` or
-  `WEBHOOK_SECRET` key shows up as `CreateContainerConfigError` instead; check
-  the ExternalSecret status.
+- **Exit code 2 at start**: invalid configuration. ledgerflow prints every
+  problem at once after `ledgerflow: invalid configuration:`, for example
+  `WEBHOOK_SECRET is required when WEBHOOK_URL is set`. A key missing from the
+  Secret shows up as `CreateContainerConfigError` instead; check the
+  ExternalSecret status.
+- **Exit code 1 at start**: a startup step failed. `database schema is behind
+  this binary` means the migration Job did not run for this release; other
+  messages are usually the database being unreachable for the first minute.
 - **Only on one node**: drain the node and let EKS node auto-repair replace it.
 
 ## Resolution

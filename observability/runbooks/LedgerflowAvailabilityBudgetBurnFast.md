@@ -1,6 +1,8 @@
 # LedgerflowAvailabilityBudgetBurnFast
 
 **Severity:** page. **SLO:** 99.9% of API requests return non-5xx over 30 days.
+Probes and scrapes are excluded; 4xx answers, including declined transfers
+(409, 422), count as good.
 
 ## Meaning
 
@@ -22,8 +24,9 @@ transfers now.
    ```
    Then revert the image bump PR so Argo CD does not start it again.
 2. Which routes and status codes? Dashboard **ledgerflow**, panels
-   "Requests per second by status" and "5xx ratio". 503s on every route point
-   at readiness or the database; 500s on one route point at code.
+   "Requests per second by status code" and "5xx ratio". 503s on every route
+   point at readiness or the database; 500s on one route (labels are mux
+   patterns such as `POST /v1/transfers`) point at code.
 3. Database reachable? Readiness fails when it is not.
    ```sh
    kubectl -n ledgerflow get pods -l app.kubernetes.io/component=server
@@ -40,8 +43,12 @@ transfers now.
   environment. New connections fail with "password authentication failed".
   Reloader restarts the pods within about five minutes of the Secret
   changing; if it did not, `kubectl argo rollouts restart ledgerflow -n ledgerflow`.
-- **Connection exhaustion** after a scale-out (HPA max times pool size above
-  `max_connections`). Check RDS `DatabaseConnections`.
+- **Connection exhaustion** after a scale-out: HPA replicas times
+  `pool_max_conns` (`externalSecrets.database.poolMaxConns`, 10 in prod) above
+  the instance's `max_connections`. Check RDS `DatabaseConnections`.
+- **Pods not starting after a release** with `database schema is behind this
+  binary` in the logs: the migration Job did not run or failed. ledgerflow
+  refuses to serve against an old schema. Check the Job and the Argo CD sync.
 
 ## Escalate
 
