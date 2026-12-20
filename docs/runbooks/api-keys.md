@@ -72,10 +72,12 @@ its migrations are running.
 2. Issue a key per client as above and have each client send it. In gateway
    mode the header is ignored, so this changes nothing yet.
 3. Set `config.authMode: apikey` in `charts/ledgerflow/values-staging.yaml`.
-   The change rolls out as a canary. Watch the canary's 401s on the
-   dashboard: a client without a working key gets nothing but 401. Abort
-   (`kubectl argo rollouts abort ledgerflow -n ledgerflow`), fix those
-   clients, and retry.
+   The change rolls out as a canary, and the analysis aborts it when more
+   than `rollout.analysis.maxUnauthorizedRate` (5%) of the canary's requests
+   get 401, which is what clients without a working key look like. Rejected
+   requests are logged with actor `anonymous`, so find the clients from the
+   other side: after the attempt, `lf apikey list` shows keys with no
+   `last used`, whose clients did not send them. Fix those and retry.
 4. Once staging has run on keys for a few days, do the same for prod.
 
 Remove the gateway setting rather than leaving it as an option: in gateway

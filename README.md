@@ -145,7 +145,7 @@ A tag in ledgerflow builds a multi-arch image, attaches an SPDX SBOM, signs
 it with cosign (keyless, through this repository's reusable workflow) and
 opens a PR here that sets the tag and digest for staging. Merging deploys:
 Argo CD runs the migration Job, then a canary at 25% and 50% with analysis
-on 5xx ratio and p95 latency. The Promote workflow copies the same digest to
+on 5xx ratio, 401 ratio and p95 latency. The Promote workflow copies the same digest to
 prod in a second PR, where the canary goes 5%, 20%, 50% with tighter
 thresholds. Rollback is reverting the PR. Details:
 [gitops/README.md](gitops/README.md#releasing-and-promoting-ledgerflow).

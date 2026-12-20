@@ -135,8 +135,9 @@ merge applies to staging and waits for approval on the `prod` environment.
 **Rollout.** ledgerflow runs as an Argo Rollouts `Rollout`. The ALB has
 weighted target groups for the stable and canary Services, so a 5% step sends
 5% of requests whatever the replica counts are. An `AnalysisRun` queries
-Prometheus from the first step: 5xx ratio and p95 latency for pods of the
-canary's pod-template hash only. A failed measurement aborts the rollout; an
+Prometheus from the first step: 5xx ratio, 401 ratio and p95 latency for
+pods of the canary's pod-template hash only. The 401 check is there because
+a release that rejects its callers answers quickly and without 5xx. A failed measurement aborts the rollout; an
 empty result counts as inconclusive, which pauses it rather than promoting.
 
 **Scaling and disruption.** The HPA scales on CPU, 3 to 9 replicas in prod and
