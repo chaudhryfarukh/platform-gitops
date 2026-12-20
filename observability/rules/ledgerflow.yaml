@@ -183,6 +183,7 @@ spec:
           annotations:
             summary: Prometheus has no healthy ledgerflow target, so the SLO alerts cannot fire
             runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowMetricsAbsent.md
+        # Every replica reports the same database-wide value, hence max.
         - alert: LedgerflowOutboxLagHigh
           expr: max by (namespace) (ledgerflow_outbox_lag_seconds{job="ledgerflow"}) > 60
           for: 10m
@@ -192,14 +193,23 @@ spec:
             summary: Webhook delivery is running behind
             description: The oldest undelivered outbox event in {{ $labels.namespace }} is {{ $value | humanizeDuration }} old.
             runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxLagHigh.md
+        # Events are waiting and nothing has been delivered for 15 minutes: the
+        # receiver is down, egress is broken or the dispatchers are stuck. Lag
+        # alone cannot tell that apart from one event in a long backoff while
+        # everything else flows; that case is LedgerflowOutboxLagHigh. In a
+        # quiet hour one event in backoff also matches here, which is why the
+        # runbook starts by telling the two apart.
         - alert: LedgerflowOutboxStalled
-          expr: max by (namespace) (ledgerflow_outbox_lag_seconds{job="ledgerflow"}) > 900
-          for: 5m
+          expr: |
+            max by (namespace) (ledgerflow_outbox_pending_events{job="ledgerflow"}) > 0
+            unless on (namespace)
+            sum by (namespace) (rate(ledgerflow_outbox_deliveries_total{job="ledgerflow",result="delivered"}[5m])) > 0
+          for: 10m
           labels:
             severity: page
           annotations:
-            summary: Webhook delivery has effectively stopped
-            description: The oldest undelivered outbox event in {{ $labels.namespace }} is {{ $value | humanizeDuration }} old.
+            summary: Webhook delivery has stopped
+            description: '{{ $value | printf "%.0f" }} outbox events in {{ $labels.namespace }} are waiting and none has been delivered for 15 minutes.'
             runbook_url: https://github.com/OWNER/platform-gitops/blob/main/observability/runbooks/LedgerflowOutboxStalled.md
         # Delivery attempts that used up their retries. ledgerflow marks the
         # event failed and never tries it again, so each one is a webhook a
